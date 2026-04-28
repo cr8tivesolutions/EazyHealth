@@ -1,0 +1,94 @@
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuth } from "@/hooks/use-auth";
+import NotFound from "@/pages/not-found";
+import { Spinner } from "@/components/ui/spinner";
+import { Layout } from "@/components/layout";
+
+// Import pages
+import Home from "@/pages/Home";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import Dashboard from "@/pages/Dashboard";
+import Admin from "@/pages/Admin";
+import UploadReport from "@/pages/UploadReport";
+import Reports from "@/pages/Reports";
+import ReportDetail from "@/pages/ReportDetail";
+import Pharmacies from "@/pages/Pharmacies";
+import Reminders from "@/pages/Reminders";
+
+const queryClient = new QueryClient();
+
+function ProtectedRoute({ component: Component, adminOnly = false, ...rest }: any) {
+  const { user, isLoading } = useAuth();
+  
+  if (isLoading) {
+    return <div className="flex h-screen items-center justify-center"><Spinner /></div>;
+  }
+  
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+
+  if (adminOnly && user.role !== "admin") {
+    return <Redirect to="/dashboard" />;
+  }
+
+  return <Component {...rest} />;
+}
+
+function Router() {
+  return (
+    <Layout>
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route path="/login" component={Login} />
+        <Route path="/register" component={Register} />
+        
+        {/* Protected Routes */}
+        <Route path="/dashboard">
+          {() => <ProtectedRoute component={Dashboard} />}
+        </Route>
+        <Route path="/upload">
+          {() => <ProtectedRoute component={UploadReport} />}
+        </Route>
+        <Route path="/reports">
+          {() => <ProtectedRoute component={Reports} />}
+        </Route>
+        <Route path="/reports/:id">
+          {(params) => <ProtectedRoute component={ReportDetail} params={params} />}
+        </Route>
+        <Route path="/pharmacies">
+          {() => <ProtectedRoute component={Pharmacies} />}
+        </Route>
+        <Route path="/reminders">
+          {() => <ProtectedRoute component={Reminders} />}
+        </Route>
+        
+        {/* Admin Route */}
+        <Route path="/admin">
+          {() => <ProtectedRoute component={Admin} adminOnly={true} />}
+        </Route>
+        
+        <Route component={NotFound} />
+      </Switch>
+    </Layout>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <Router />
+        </WouterRouter>
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;
