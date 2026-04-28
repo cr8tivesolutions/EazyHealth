@@ -1,7 +1,17 @@
 import { Router } from "express";
-import { db, usersTable, reportsTable, pharmaciesTable, remindersTable } from "@workspace/db";
-import { desc, count, sql } from "drizzle-orm";
+import {
+  db,
+  usersTable,
+  reportsTable,
+  pharmaciesTable,
+  remindersTable,
+  consultationsTable,
+  doctorsTable,
+} from "@workspace/db";
+import { desc, count, eq } from "drizzle-orm";
 import { requireAdmin } from "../lib/auth.js";
+import { UpdateAdminConsultationBody } from "@workspace/api-zod";
+import { formatConsultation } from "./consultations.js";
 
 const router = Router();
 
@@ -58,6 +68,96 @@ router.get("/users", async (_req, res) => {
       role: u.role,
       createdAt: u.createdAt,
     }))
+  );
+});
+
+router.get("/consultations", async (_req, res) => {
+  const rows = await db
+    .select({
+      consultation: consultationsTable,
+      doctor: doctorsTable,
+      patient: usersTable,
+    })
+    .from(consultationsTable)
+    .leftJoin(doctorsTable, eq(consultationsTable.doctorId, doctorsTable.id))
+    .leftJoin(usersTable, eq(consultationsTable.userId, usersTable.id))
+    .orderBy(desc(consultationsTable.scheduledAt));
+
+  res.json(
+    rows.map((r) =>
+      formatConsultation(
+        r.consultation,
+        r.doctor,
+        r.patient ? { name: r.patient.name, email: r.patient.email } : null,
+      ),
+    ),
+  );
+});
+
+router.patch("/consultations/:id", async (req, res) => {
+  const id = parseInt(req.params["id"]!);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid consultation ID" });
+    return;
+  }
+
+  const parsed = UpdateAdminConsultationBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const updates: Partial<typeof consultationsTable.$inferInsert> = {};
+  if (parsed.data.status !== undefined) {
+    updates.status = parsed.data.status as typeof consultationsTable.$inferInsert["status"];
+  }
+  if (parsed.data.meetingLink !== undefined) {
+    if (parsed.data.meetingLink === null || parsed.data.meetingLink === "") {
+      updates.meetingLink = null;
+    } else {
+      try {
+        const url = new URL(parsed.data.meetingLink);
+        if (url.protocol !== "https:") {
+          res.status(400).json({ error: "Meeting link must use https://" });
+          return;
+        }
+        updates.meetingLink = url.toString();
+      } catch {
+        res.status(400).json({ error: "Meeting link must be a valid URL" });
+        return;
+      }
+    }
+  }
+  if (parsed.data.adminNotes !== undefined) updates.adminNotes = parsed.data.adminNotes;
+
+  const [updated] = await db
+    .update(consultationsTable)
+    .set(updates)
+    .where(eq(consultationsTable.id, id))
+    .returning();
+
+  if (!updated) {
+    res.status(404).json({ error: "Consultation not found" });
+    return;
+  }
+
+  const [doctor] = await db
+    .select()
+    .from(doctorsTable)
+    .where(eq(doctorsTable.id, updated.doctorId))
+    .limit(1);
+  const [patient] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, updated.userId))
+    .limit(1);
+
+  res.json(
+    formatConsultation(
+      updated,
+      doctor ?? null,
+      patient ? { name: patient.name, email: patient.email } : null,
+    ),
   );
 });
 

@@ -171,6 +171,68 @@ export interface Reminder {
   createdAt: string;
 }
 
+export interface Doctor {
+  id: number;
+  name: string;
+  specialty: string;
+  bio: string;
+  photoUrl?: string | null;
+  yearsExperience: number;
+  consultationFee: number;
+  languages: string[];
+  availableDays: string[];
+  isActive: boolean;
+}
+
+export interface CreateConsultationBody {
+  doctorId: number;
+  scheduledAt: string;
+  durationMinutes?: number;
+  reason: string;
+}
+
+export type UpdateConsultationBodyStatus =
+  (typeof UpdateConsultationBodyStatus)[keyof typeof UpdateConsultationBodyStatus];
+
+export const UpdateConsultationBodyStatus = {
+  pending: "pending",
+  confirmed: "confirmed",
+  completed: "completed",
+  cancelled: "cancelled",
+} as const;
+
+export interface UpdateConsultationBody {
+  status?: UpdateConsultationBodyStatus;
+  meetingLink?: string | null;
+  adminNotes?: string | null;
+}
+
+export type ConsultationStatus =
+  (typeof ConsultationStatus)[keyof typeof ConsultationStatus];
+
+export const ConsultationStatus = {
+  pending: "pending",
+  confirmed: "confirmed",
+  completed: "completed",
+  cancelled: "cancelled",
+} as const;
+
+export interface Consultation {
+  id: number;
+  userId: number;
+  doctorId: number;
+  scheduledAt: string;
+  durationMinutes: number;
+  reason: string;
+  status: ConsultationStatus;
+  meetingLink?: string | null;
+  adminNotes?: string | null;
+  createdAt: string;
+  doctor?: Doctor | null;
+  patientName?: string | null;
+  patientEmail?: string | null;
+}
+
 export type AdminStatsReportsByTypeItem = {
   type: string;
   count: number;
@@ -188,4 +250,8 @@ export interface AdminStats {
 export type GetPharmaciesParams = {
   city?: string;
   search?: string;
+};
+
+export type GetDoctorsParams = {
+  specialty?: string;
 };

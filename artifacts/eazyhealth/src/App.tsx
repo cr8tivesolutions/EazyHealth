@@ -2,7 +2,7 @@ import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth, AuthProvider } from "@/hooks/use-auth";
 import NotFound from "@/pages/not-found";
 import { Spinner } from "@/components/ui/spinner";
 import { Layout } from "@/components/layout";
@@ -18,6 +18,8 @@ import Reports from "@/pages/Reports";
 import ReportDetail from "@/pages/ReportDetail";
 import Pharmacies from "@/pages/Pharmacies";
 import Reminders from "@/pages/Reminders";
+import Doctors from "@/pages/Doctors";
+import Consultations from "@/pages/Consultations";
 
 const queryClient = new QueryClient();
 
@@ -66,6 +68,12 @@ function Router() {
         <Route path="/reminders">
           {() => <ProtectedRoute component={Reminders} />}
         </Route>
+        <Route path="/doctors">
+          {() => <ProtectedRoute component={Doctors} />}
+        </Route>
+        <Route path="/consultations">
+          {() => <ProtectedRoute component={Consultations} />}
+        </Route>
         
         {/* Admin Route */}
         <Route path="/admin">
@@ -81,12 +89,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

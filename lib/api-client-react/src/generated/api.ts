@@ -19,9 +19,13 @@ import type {
 import type {
   AdminStats,
   AuthResponse,
+  Consultation,
+  CreateConsultationBody,
   CreateReminderBody,
   CreateReportBody,
+  Doctor,
   ErrorResponse,
+  GetDoctorsParams,
   GetPharmaciesParams,
   HealthStatus,
   LoginBody,
@@ -30,6 +34,7 @@ import type {
   RegisterBody,
   Reminder,
   Report,
+  UpdateConsultationBody,
   UpdateReminderBody,
   User,
 } from "./api.schemas";
@@ -1186,6 +1191,681 @@ export const useDeleteReminder = <
   TContext
 > => {
   return useMutation(getDeleteReminderMutationOptions(options));
+};
+
+/**
+ * @summary List all active doctors
+ */
+export const getGetDoctorsUrl = (params?: GetDoctorsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/doctors?${stringifiedParams}`
+    : `/api/doctors`;
+};
+
+export const getDoctors = async (
+  params?: GetDoctorsParams,
+  options?: RequestInit,
+): Promise<Doctor[]> => {
+  return customFetch<Doctor[]>(getGetDoctorsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDoctorsQueryKey = (params?: GetDoctorsParams) => {
+  return [`/api/doctors`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetDoctorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDoctors>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDoctorsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDoctors>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDoctorsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDoctors>>> = ({
+    signal,
+  }) => getDoctors(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDoctors>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDoctorsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDoctors>>
+>;
+export type GetDoctorsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all active doctors
+ */
+
+export function useGetDoctors<
+  TData = Awaited<ReturnType<typeof getDoctors>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDoctorsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDoctors>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDoctorsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a specific doctor
+ */
+export const getGetDoctorUrl = (id: number) => {
+  return `/api/doctors/${id}`;
+};
+
+export const getDoctor = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Doctor> => {
+  return customFetch<Doctor>(getGetDoctorUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDoctorQueryKey = (id: number) => {
+  return [`/api/doctors/${id}`] as const;
+};
+
+export const getGetDoctorQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDoctor>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDoctor>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDoctorQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDoctor>>> = ({
+    signal,
+  }) => getDoctor(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getDoctor>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetDoctorQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDoctor>>
+>;
+export type GetDoctorQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a specific doctor
+ */
+
+export function useGetDoctor<
+  TData = Awaited<ReturnType<typeof getDoctor>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDoctor>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDoctorQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get current user's consultation requests
+ */
+export const getGetConsultationsUrl = () => {
+  return `/api/consultations`;
+};
+
+export const getConsultations = async (
+  options?: RequestInit,
+): Promise<Consultation[]> => {
+  return customFetch<Consultation[]>(getGetConsultationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetConsultationsQueryKey = () => {
+  return [`/api/consultations`] as const;
+};
+
+export const getGetConsultationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getConsultations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getConsultations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetConsultationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getConsultations>>
+  > = ({ signal }) => getConsultations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getConsultations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetConsultationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getConsultations>>
+>;
+export type GetConsultationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get current user's consultation requests
+ */
+
+export function useGetConsultations<
+  TData = Awaited<ReturnType<typeof getConsultations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getConsultations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetConsultationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Request a virtual consultation with a doctor
+ */
+export const getCreateConsultationUrl = () => {
+  return `/api/consultations`;
+};
+
+export const createConsultation = async (
+  createConsultationBody: CreateConsultationBody,
+  options?: RequestInit,
+): Promise<Consultation> => {
+  return customFetch<Consultation>(getCreateConsultationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createConsultationBody),
+  });
+};
+
+export const getCreateConsultationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createConsultation>>,
+    TError,
+    { data: BodyType<CreateConsultationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createConsultation>>,
+  TError,
+  { data: BodyType<CreateConsultationBody> },
+  TContext
+> => {
+  const mutationKey = ["createConsultation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createConsultation>>,
+    { data: BodyType<CreateConsultationBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createConsultation(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateConsultationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createConsultation>>
+>;
+export type CreateConsultationMutationBody = BodyType<CreateConsultationBody>;
+export type CreateConsultationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Request a virtual consultation with a doctor
+ */
+export const useCreateConsultation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createConsultation>>,
+    TError,
+    { data: BodyType<CreateConsultationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createConsultation>>,
+  TError,
+  { data: BodyType<CreateConsultationBody> },
+  TContext
+> => {
+  return useMutation(getCreateConsultationMutationOptions(options));
+};
+
+/**
+ * @summary Get a specific consultation
+ */
+export const getGetConsultationUrl = (id: number) => {
+  return `/api/consultations/${id}`;
+};
+
+export const getConsultation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Consultation> => {
+  return customFetch<Consultation>(getGetConsultationUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetConsultationQueryKey = (id: number) => {
+  return [`/api/consultations/${id}`] as const;
+};
+
+export const getGetConsultationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getConsultation>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getConsultation>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetConsultationQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getConsultation>>> = ({
+    signal,
+  }) => getConsultation(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getConsultation>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetConsultationQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getConsultation>>
+>;
+export type GetConsultationQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a specific consultation
+ */
+
+export function useGetConsultation<
+  TData = Awaited<ReturnType<typeof getConsultation>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getConsultation>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetConsultationQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Only consultations in `pending` status may be cancelled. Confirmed, completed, or already-cancelled consultations cannot be cancelled by the patient.
+ * @summary Cancel a pending consultation
+ */
+export const getCancelConsultationUrl = (id: number) => {
+  return `/api/consultations/${id}`;
+};
+
+export const cancelConsultation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Consultation> => {
+  return customFetch<Consultation>(getCancelConsultationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getCancelConsultationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelConsultation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelConsultation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["cancelConsultation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelConsultation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return cancelConsultation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelConsultationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelConsultation>>
+>;
+
+export type CancelConsultationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cancel a pending consultation
+ */
+export const useCancelConsultation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelConsultation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof cancelConsultation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getCancelConsultationMutationOptions(options));
+};
+
+/**
+ * @summary List all consultations (admin)
+ */
+export const getGetAdminConsultationsUrl = () => {
+  return `/api/admin/consultations`;
+};
+
+export const getAdminConsultations = async (
+  options?: RequestInit,
+): Promise<Consultation[]> => {
+  return customFetch<Consultation[]>(getGetAdminConsultationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminConsultationsQueryKey = () => {
+  return [`/api/admin/consultations`] as const;
+};
+
+export const getGetAdminConsultationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminConsultations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminConsultations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAdminConsultationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminConsultations>>
+  > = ({ signal }) => getAdminConsultations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminConsultations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminConsultationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminConsultations>>
+>;
+export type GetAdminConsultationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all consultations (admin)
+ */
+
+export function useGetAdminConsultations<
+  TData = Awaited<ReturnType<typeof getAdminConsultations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminConsultations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminConsultationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update consultation status / meeting link (admin)
+ */
+export const getUpdateAdminConsultationUrl = (id: number) => {
+  return `/api/admin/consultations/${id}`;
+};
+
+export const updateAdminConsultation = async (
+  id: number,
+  updateConsultationBody: UpdateConsultationBody,
+  options?: RequestInit,
+): Promise<Consultation> => {
+  return customFetch<Consultation>(getUpdateAdminConsultationUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateConsultationBody),
+  });
+};
+
+export const getUpdateAdminConsultationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminConsultation>>,
+    TError,
+    { id: number; data: BodyType<UpdateConsultationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminConsultation>>,
+  TError,
+  { id: number; data: BodyType<UpdateConsultationBody> },
+  TContext
+> => {
+  const mutationKey = ["updateAdminConsultation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminConsultation>>,
+    { id: number; data: BodyType<UpdateConsultationBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateAdminConsultation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminConsultationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminConsultation>>
+>;
+export type UpdateAdminConsultationMutationBody =
+  BodyType<UpdateConsultationBody>;
+export type UpdateAdminConsultationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update consultation status / meeting link (admin)
+ */
+export const useUpdateAdminConsultation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminConsultation>>,
+    TError,
+    { id: number; data: BodyType<UpdateConsultationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminConsultation>>,
+  TError,
+  { id: number; data: BodyType<UpdateConsultationBody> },
+  TContext
+> => {
+  return useMutation(getUpdateAdminConsultationMutationOptions(options));
 };
 
 /**

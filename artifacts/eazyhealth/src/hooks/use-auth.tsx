@@ -1,7 +1,17 @@
-import { useState, useEffect } from "react";
+import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User } from "@workspace/api-client-react";
 
-export function useAuth() {
+type AuthContextValue = {
+  user: User | null;
+  token: string | null;
+  isLoading: boolean;
+  login: (user: User, token: string) => void;
+  logout: () => void;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,5 +47,17 @@ export function useAuth() {
     localStorage.removeItem("eazyhealth_token");
   };
 
-  return { user, token, login, logout, isLoading };
+  return (
+    <AuthContext.Provider value={{ user, token, isLoading, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return ctx;
 }

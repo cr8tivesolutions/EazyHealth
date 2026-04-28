@@ -1,9 +1,16 @@
 import { Link } from "wouter";
-import { useGetReports, getGetReportsQueryKey, useGetReminders, getGetRemindersQueryKey } from "@workspace/api-client-react";
+import {
+  useGetReports,
+  getGetReportsQueryKey,
+  useGetReminders,
+  getGetRemindersQueryKey,
+  useGetConsultations,
+  getGetConsultationsQueryKey,
+} from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, MapPin, Pill, Activity, Calendar, FileUp } from "lucide-react";
+import { FileText, MapPin, Pill, Activity, Calendar, FileUp, Video, Stethoscope } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 
@@ -15,9 +22,16 @@ export default function Dashboard() {
   const { data: reminders, isLoading: isLoadingReminders } = useGetReminders({
     query: { queryKey: getGetRemindersQueryKey() }
   });
+  const { data: consultations } = useGetConsultations({
+    query: { queryKey: getGetConsultationsQueryKey() }
+  });
 
   const recentReports = reports?.slice(0, 3) || [];
   const activeReminders = reminders?.filter(r => r.isActive).slice(0, 3) || [];
+  const upcomingConsultations = (consultations || [])
+    .filter(c => c.status !== "cancelled" && c.status !== "completed" && new Date(c.scheduledAt).getTime() > Date.now())
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
+    .slice(0, 2);
 
   return (
     <div className="container mx-auto p-4 py-8 max-w-5xl">
@@ -29,7 +43,7 @@ export default function Dashboard() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <Card className="bg-primary/5 hover:bg-primary/10 transition-colors border-primary/20">
           <CardContent className="p-6">
             <div className="flex flex-col items-center text-center space-y-3">
@@ -64,6 +78,23 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
+        <Card className="bg-emerald-50 hover:bg-emerald-100 transition-colors border-emerald-100">
+          <CardContent className="p-6">
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="p-3 bg-white rounded-full shadow-sm">
+                <Video className="w-6 h-6 text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-foreground">Talk to a Doctor</h3>
+                <p className="text-sm text-muted-foreground mb-4">Request a virtual consultation</p>
+                <Button size="sm" variant="outline" className="border-emerald-200 text-emerald-700 bg-white hover:bg-emerald-50" asChild data-testid="button-talk-to-doctor">
+                  <Link href="/doctors">Find a Doctor</Link>
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <Card className="bg-blue-50 hover:bg-blue-100 transition-colors border-blue-100">
           <CardContent className="p-6">
             <div className="flex flex-col items-center text-center space-y-3">
@@ -81,6 +112,39 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Upcoming consultations strip */}
+      {upcomingConsultations.length > 0 && (
+        <Card className="mb-8 border-primary/20 bg-primary/5">
+          <CardHeader className="pb-3 flex flex-row items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Stethoscope className="w-5 h-5 text-primary" />
+              Upcoming Consultations
+            </CardTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/consultations">View all</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {upcomingConsultations.map(c => (
+              <div key={c.id} className="bg-white rounded-lg border p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-sm truncate">{c.doctor?.name ?? "Doctor"}</p>
+                  <p className="text-xs text-primary truncate">{c.doctor?.specialty}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {format(new Date(c.scheduledAt), "EEE, MMM d • h:mm a")}
+                  </p>
+                </div>
+                <span className={`text-xs px-2 py-1 rounded-full whitespace-nowrap ${
+                  c.status === "confirmed" ? "bg-primary/10 text-primary" : "bg-amber-100 text-amber-700"
+                }`}>
+                  {c.status === "confirmed" ? "Confirmed" : "Pending"}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Recent Reports */}

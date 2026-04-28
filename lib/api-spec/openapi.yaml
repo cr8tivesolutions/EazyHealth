@@ -20,6 +20,10 @@ tags:
     description: Medication reminders
   - name: admin
     description: Admin dashboard
+  - name: doctors
+    description: Doctors directory
+  - name: consultations
+    description: Virtual doctor consultations
 
 paths:
   /healthz:
@@ -290,6 +294,167 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
+
+  /doctors:
+    get:
+      operationId: getDoctors
+      tags: [doctors]
+      summary: List all active doctors
+      parameters:
+        - name: specialty
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of doctors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Doctor"
+
+  /doctors/{id}:
+    get:
+      operationId: getDoctor
+      tags: [doctors]
+      summary: Get a specific doctor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Doctor detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /consultations:
+    get:
+      operationId: getConsultations
+      tags: [consultations]
+      summary: Get current user's consultation requests
+      responses:
+        "200":
+          description: List of consultations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Consultation"
+    post:
+      operationId: createConsultation
+      tags: [consultations]
+      summary: Request a virtual consultation with a doctor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConsultationBody"
+      responses:
+        "201":
+          description: Consultation requested
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consultation"
+
+  /consultations/{id}:
+    get:
+      operationId: getConsultation
+      tags: [consultations]
+      summary: Get a specific consultation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Consultation detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consultation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: cancelConsultation
+      tags: [consultations]
+      summary: Cancel a pending consultation
+      description: Only consultations in `pending` status may be cancelled. Confirmed, completed, or already-cancelled consultations cannot be cancelled by the patient.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consultation"
+
+  /admin/consultations:
+    get:
+      operationId: getAdminConsultations
+      tags: [admin]
+      summary: List all consultations (admin)
+      responses:
+        "200":
+          description: All consultations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Consultation"
+
+  /admin/consultations/{id}:
+    patch:
+      operationId: updateAdminConsultation
+      tags: [admin]
+      summary: Update consultation status / meeting link (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConsultationBody"
+      responses:
+        "200":
+          description: Updated consultation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consultation"
 
   /admin/stats:
     get:
@@ -633,6 +798,122 @@ components:
         - reminderTime
         - startDate
         - isActive
+        - createdAt
+
+    Doctor:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        specialty:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+          nullable: true
+        yearsExperience:
+          type: integer
+        consultationFee:
+          type: integer
+        languages:
+          type: array
+          items:
+            type: string
+        availableDays:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean
+      required:
+        - id
+        - name
+        - specialty
+        - bio
+        - yearsExperience
+        - consultationFee
+        - languages
+        - availableDays
+        - isActive
+
+    CreateConsultationBody:
+      type: object
+      properties:
+        doctorId:
+          type: integer
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        reason:
+          type: string
+      required:
+        - doctorId
+        - scheduledAt
+        - reason
+
+    UpdateConsultationBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, confirmed, completed, cancelled]
+        meetingLink:
+          type: string
+          nullable: true
+        adminNotes:
+          type: string
+          nullable: true
+
+    Consultation:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        doctorId:
+          type: integer
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [pending, confirmed, completed, cancelled]
+        meetingLink:
+          type: string
+          nullable: true
+        adminNotes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        doctor:
+          $ref: "#/components/schemas/Doctor"
+          nullable: true
+        patientName:
+          type: string
+          nullable: true
+        patientEmail:
+          type: string
+          nullable: true
+      required:
+        - id
+        - userId
+        - doctorId
+        - scheduledAt
+        - durationMinutes
+        - reason
+        - status
         - createdAt
 
     AdminStats:

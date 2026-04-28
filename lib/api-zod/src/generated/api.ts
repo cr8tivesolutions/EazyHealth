@@ -257,6 +257,242 @@ export const DeleteReminderResponse = zod.object({
 });
 
 /**
+ * @summary List all active doctors
+ */
+export const GetDoctorsQueryParams = zod.object({
+  specialty: zod.coerce.string().optional(),
+});
+
+export const GetDoctorsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  specialty: zod.string(),
+  bio: zod.string(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number(),
+  consultationFee: zod.number(),
+  languages: zod.array(zod.string()),
+  availableDays: zod.array(zod.string()),
+  isActive: zod.boolean(),
+});
+export const GetDoctorsResponse = zod.array(GetDoctorsResponseItem);
+
+/**
+ * @summary Get a specific doctor
+ */
+export const GetDoctorParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetDoctorResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  specialty: zod.string(),
+  bio: zod.string(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number(),
+  consultationFee: zod.number(),
+  languages: zod.array(zod.string()),
+  availableDays: zod.array(zod.string()),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary Get current user's consultation requests
+ */
+export const GetConsultationsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+});
+export const GetConsultationsResponse = zod.array(GetConsultationsResponseItem);
+
+/**
+ * @summary Request a virtual consultation with a doctor
+ */
+export const CreateConsultationBody = zod.object({
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number().optional(),
+  reason: zod.string(),
+});
+
+/**
+ * @summary Get a specific consultation
+ */
+export const GetConsultationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetConsultationResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+});
+
+/**
+ * Only consultations in `pending` status may be cancelled. Confirmed, completed, or already-cancelled consultations cannot be cancelled by the patient.
+ * @summary Cancel a pending consultation
+ */
+export const CancelConsultationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CancelConsultationResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+});
+
+/**
+ * @summary List all consultations (admin)
+ */
+export const GetAdminConsultationsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+});
+export const GetAdminConsultationsResponse = zod.array(
+  GetAdminConsultationsResponseItem,
+);
+
+/**
+ * @summary Update consultation status / meeting link (admin)
+ */
+export const UpdateAdminConsultationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateAdminConsultationBody = zod.object({
+  status: zod
+    .enum(["pending", "confirmed", "completed", "cancelled"])
+    .optional(),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+});
+
+export const UpdateAdminConsultationResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+});
+
+/**
  * @summary Get admin dashboard stats
  */
 export const GetAdminStatsResponse = zod.object({

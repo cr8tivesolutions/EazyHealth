@@ -53,6 +53,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     <Link href="/reports">Reports</Link>
                   </Button>
                   <Button variant="ghost" size="sm" asChild>
+                    <Link href="/doctors">Doctors</Link>
+                  </Button>
+                  <Button variant="ghost" size="sm" asChild>
                     <Link href="/pharmacies">Pharmacies</Link>
                   </Button>
                   <Button variant="ghost" size="sm" asChild>
@@ -89,6 +92,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     </DropdownMenuItem>
                     <DropdownMenuItem className="md:hidden" asChild>
                       <Link href="/reports">Reports</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="md:hidden" asChild>
+                      <Link href="/doctors">Doctors</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="md:hidden" asChild>
+                      <Link href="/consultations">My Consultations</Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem className="md:hidden" asChild>
                       <Link href="/pharmacies">Pharmacies</Link>

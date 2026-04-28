@@ -5,6 +5,8 @@ import reportsRouter from "./reports.js";
 import pharmaciesRouter from "./pharmacies.js";
 import remindersRouter from "./reminders.js";
 import adminRouter from "./admin.js";
+import doctorsRouter from "./doctors.js";
+import consultationsRouter from "./consultations.js";
 
 const router: IRouter = Router();
 
@@ -14,5 +16,7 @@ router.use("/reports", reportsRouter);
 router.use("/pharmacies", pharmaciesRouter);
 router.use("/reminders", remindersRouter);
 router.use("/admin", adminRouter);
+router.use("/doctors", doctorsRouter);
+router.use("/consultations", consultationsRouter);
 
 export default router;

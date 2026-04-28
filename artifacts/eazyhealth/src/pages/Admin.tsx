@@ -1,10 +1,35 @@
-import { useGetAdminStats, getGetAdminStatsQueryKey, useGetAdminUsers, getGetAdminUsersQueryKey, useGetAdminReports, getGetAdminReportsQueryKey } from "@workspace/api-client-react";
+import { useEffect, useState } from "react";
+import {
+  useGetAdminStats,
+  getGetAdminStatsQueryKey,
+  useGetAdminUsers,
+  getGetAdminUsersQueryKey,
+  useGetAdminReports,
+  getGetAdminReportsQueryKey,
+  useGetAdminConsultations,
+  getGetAdminConsultationsQueryKey,
+  useUpdateAdminConsultation,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, FileText, MapPin, Pill, Activity } from "lucide-react";
+import { Users, FileText, MapPin, Pill, Activity, Video } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, Cell } from "recharts";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Admin() {
   const { data: stats, isLoading: isLoadingStats } = useGetAdminStats({
@@ -17,6 +42,10 @@ export default function Admin() {
   
   const { data: reports, isLoading: isLoadingReports } = useGetAdminReports({
     query: { queryKey: getGetAdminReportsQueryKey() }
+  });
+
+  const { data: consultations, isLoading: isLoadingConsultations } = useGetAdminConsultations({
+    query: { queryKey: getGetAdminConsultationsQueryKey() }
   });
 
   const chartColors = ['#2ECC71', '#F6AD55', '#1A7340', '#718096', '#1A202C', '#3182ce'];
@@ -141,6 +170,30 @@ export default function Admin() {
         </Card>
       </div>
 
+      {/* Consultations Table */}
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Video className="w-5 h-5 text-primary" />
+            Consultation Requests
+          </CardTitle>
+          <CardDescription>
+            Confirm bookings and share meeting links with patients
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoadingConsultations ? (
+            <Skeleton className="h-48 w-full" />
+          ) : consultations && consultations.length > 0 ? (
+            <ConsultationsTable consultations={consultations} />
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              No consultation requests yet.
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Reports Table */}
       <Card>
         <CardHeader>
@@ -195,5 +248,208 @@ export default function Admin() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+type AdminConsultation = {
+  id: number;
+  status: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  reason: string;
+  meetingLink?: string | null;
+  adminNotes?: string | null;
+  patientName?: string | null;
+  patientEmail?: string | null;
+  doctor?: { name: string; specialty: string } | null;
+};
+
+function statusBadgeClass(status: string) {
+  switch (status) {
+    case "confirmed": return "bg-primary/10 text-primary";
+    case "completed": return "bg-blue-100 text-blue-700";
+    case "cancelled": return "bg-muted text-muted-foreground";
+    default: return "bg-amber-100 text-amber-700";
+  }
+}
+
+function ConsultationsTable({ consultations }: { consultations: AdminConsultation[] }) {
+  const [editing, setEditing] = useState<AdminConsultation | null>(null);
+
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Patient</TableHead>
+              <TableHead>Doctor</TableHead>
+              <TableHead>Scheduled</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {consultations.map((c) => (
+              <TableRow key={c.id} data-testid={`row-consultation-${c.id}`}>
+                <TableCell>
+                  <div className="font-medium">{c.patientName ?? "—"}</div>
+                  <div className="text-xs text-muted-foreground">{c.patientEmail}</div>
+                </TableCell>
+                <TableCell>
+                  <div className="font-medium">{c.doctor?.name ?? "—"}</div>
+                  <div className="text-xs text-muted-foreground">{c.doctor?.specialty}</div>
+                </TableCell>
+                <TableCell className="text-sm">
+                  {format(new Date(c.scheduledAt), "MMM d, yyyy")}
+                  <div className="text-xs text-muted-foreground">
+                    {format(new Date(c.scheduledAt), "h:mm a")} • {c.durationMinutes} min
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusBadgeClass(c.status)}`}>
+                    {c.status}
+                  </span>
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditing(c)}
+                    data-testid={`button-manage-${c.id}`}
+                  >
+                    Manage
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ConsultationEditDialog
+        consultation={editing}
+        onClose={() => setEditing(null)}
+      />
+    </>
+  );
+}
+
+function ConsultationEditDialog({
+  consultation,
+  onClose,
+}: {
+  consultation: AdminConsultation | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const updateMutation = useUpdateAdminConsultation();
+  const [status, setStatus] = useState("pending");
+  const [meetingLink, setMeetingLink] = useState("");
+  const [adminNotes, setAdminNotes] = useState("");
+
+  useEffect(() => {
+    if (consultation) {
+      setStatus(consultation.status);
+      setMeetingLink(consultation.meetingLink ?? "");
+      setAdminNotes(consultation.adminNotes ?? "");
+    }
+  }, [consultation?.id]);
+
+  const handleSave = () => {
+    if (!consultation) return;
+    updateMutation.mutate(
+      {
+        id: consultation.id,
+        data: {
+          status: status as any,
+          meetingLink: meetingLink.trim() || null,
+          adminNotes: adminNotes.trim() || null,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Consultation updated" });
+          queryClient.invalidateQueries({ queryKey: getGetAdminConsultationsQueryKey() });
+          onClose();
+        },
+        onError: () => {
+          toast({ title: "Failed to update consultation", variant: "destructive" });
+        },
+      }
+    );
+  };
+
+  return (
+    <Dialog open={!!consultation} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[500px]">
+        {consultation && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Manage consultation #{consultation.id}</DialogTitle>
+              <DialogDescription>
+                {consultation.patientName} → {consultation.doctor?.name} •{" "}
+                {format(new Date(consultation.scheduledAt), "MMM d 'at' h:mm a")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 pt-2">
+              <div className="bg-muted/50 rounded-md p-3 text-sm">
+                <span className="font-medium">Reason:</span> {consultation.reason}
+              </div>
+
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select value={status} onValueChange={setStatus}>
+                  <SelectTrigger data-testid="select-admin-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="confirmed">Confirmed</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="meetingLink">Meeting link</Label>
+                <Input
+                  id="meetingLink"
+                  placeholder="https://meet.google.com/..."
+                  value={meetingLink}
+                  onChange={(e) => setMeetingLink(e.target.value)}
+                  data-testid="input-meeting-link"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="adminNotes">Notes for patient</Label>
+                <Textarea
+                  id="adminNotes"
+                  placeholder="Optional message visible to the patient..."
+                  rows={3}
+                  value={adminNotes}
+                  onChange={(e) => setAdminNotes(e.target.value)}
+                  data-testid="textarea-admin-notes"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="ghost" onClick={onClose}>Cancel</Button>
+                <Button
+                  onClick={handleSave}
+                  disabled={updateMutation.isPending}
+                  data-testid="button-save-consultation"
+                >
+                  {updateMutation.isPending ? "Saving..." : "Save changes"}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
