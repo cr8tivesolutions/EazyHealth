@@ -2,8 +2,8 @@ import { Router } from "express";
 import { db, reportsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
-import { generateMockAnalysis } from "../lib/mockAnalysis.js";
 import { CreateReportBody } from "@workspace/api-zod";
+import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
 
 const router = Router();
 
@@ -26,29 +26,21 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  const { title, reportType, fileUrl, fileType, notes } = parsed.data;
+  const result = await OrchestratorService.runReportUploadWorkflow({
+    userId: req.userId!,
+    title: parsed.data.title,
+    reportType: parsed.data.reportType,
+    fileUrl: parsed.data.fileUrl,
+    fileType: parsed.data.fileType,
+    notes: parsed.data.notes,
+  });
 
-  const analysisResult = generateMockAnalysis(reportType as Parameters<typeof generateMockAnalysis>[0]);
-
-  const [report] = await db
-    .insert(reportsTable)
-    .values({
-      userId: req.userId!,
-      title,
-      reportType: reportType as typeof reportsTable.$inferInsert["reportType"],
-      fileUrl: fileUrl ?? null,
-      fileType: fileType ?? null,
-      notes: notes ?? null,
-      analysisResult,
-    })
-    .returning();
-
-  if (!report) {
-    res.status(500).json({ error: "Failed to create report" });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
     return;
   }
 
-  res.status(201).json(formatReport(report));
+  res.status(201).json(formatReport(result.report));
 });
 
 router.get("/:id", async (req, res) => {

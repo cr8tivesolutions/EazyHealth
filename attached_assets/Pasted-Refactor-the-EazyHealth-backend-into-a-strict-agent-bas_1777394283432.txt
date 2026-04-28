@@ -1,0 +1,74 @@
+Refactor the EazyHealth backend into a strict agent-based architecture.
+
+This is a structural refactor, not a UI change.
+
+CURRENT PROBLEM:
+Report analysis is being executed directly inside route handlers. This must be removed.
+
+TARGET ARCHITECTURE:
+All workflows must follow this pattern:
+
+Route → OrchestratorService → Agents → Response
+
+MANDATORY RULES:
+1. No business logic is allowed inside route handlers.
+2. No report analysis logic should remain in routes.
+3. Routes should only:
+   - validate input
+   - call OrchestratorService
+   - return response
+4. All decision logic must move into agents and services.
+5. Remove or refactor any existing direct calls to analysis functions.
+
+CREATE THESE MODULES:
+
+src/orchestrator/OrchestratorService.ts
+
+src/agents/intake/IntakeAgent.ts
+src/agents/report-review/ReportReviewAgent.ts
+src/agents/triage/TriageAgent.ts
+src/agents/medication/MedicationAgent.ts
+src/agents/pharmacy-locator/PharmacyLocatorAgent.ts
+src/agents/booking/BookingAgent.ts
+src/agents/reminder/ReminderAgent.ts
+src/agents/escalation/EscalationAgent.ts
+
+IMPLEMENTATION REQUIREMENTS:
+
+1. OrchestratorService must:
+   - accept a workflow input
+   - determine which agents to call
+   - call agents in sequence
+   - return a structured response
+
+2. Report upload flow must be:
+   Report route → OrchestratorService → IntakeAgent → ReportReviewAgent → TriageAgent → return result
+
+3. Each agent must:
+   - be a separate class or module
+   - accept structured input
+   - return structured JSON output
+
+4. Keep logic simple and mock-based for now.
+   DO NOT integrate OpenAI.
+
+5. Preserve existing functionality:
+   - report upload must still work
+   - response must still be returned to frontend
+
+6. Do NOT redesign UI or frontend.
+
+SUCCESS CRITERIA (VERY IMPORTANT):
+
+After refactor:
+- report route contains no analysis logic
+- all analysis flows through OrchestratorService
+- agents are actually called (not just created)
+- app still runs without errors
+- report upload flow works end-to-end
+
+FINAL STEP:
+After completing the refactor:
+- explain the new flow
+- list which files were changed
+- confirm that route logic no longer contains analysis

@@ -42,3 +42,20 @@ Important constraints:
 - Orval names body schemas with the operationId prefix — e.g. the admin consultation update body is `UpdateAdminConsultationBody`, not `UpdateConsultationBody`.
 - Meeting links for consultations are validated server-side: must parse as a URL with `https:` scheme.
 - Patient cancel only allowed while status is `pending`.
+
+### API Server architecture (`artifacts/api-server`)
+The backend follows a strict **agent-based architecture**:
+
+- `src/agents/` — eight self-contained agents, one per concern, each exposing `static async run(input)` that returns a discriminated union `{ ok: true, ...data } | { ok: false, reason, status }`:
+  - `IntakeAgent` — validates and normalizes report uploads
+  - `ReportReviewAgent` — produces mock health analysis (only place that imports `lib/mockAnalysis.ts`)
+  - `TriageAgent` — turns analysis into risk decision + suggested actions
+  - `EscalationAgent` — turns triage into escalation guidance for high-risk cases
+  - `MedicationAgent` — validates medication metadata (dosage, frequency, time, warnings)
+  - `ReminderAgent` — validates and normalizes reminder schedule
+  - `PharmacyLocatorAgent` — searches the pharmacy table by city/text
+  - `BookingAgent` — validates consultation booking and confirms the doctor exists/is active
+- `src/orchestrator/OrchestratorService.ts` — single entry point for all workflows. Methods: `runReportUploadWorkflow`, `runPharmacySearchWorkflow`, `runReminderCreateWorkflow`, `runConsultationBookingWorkflow`. Sequences agents, persists state, returns structured results. The route layer never imports agents directly.
+- Routes (`src/routes/*.ts`) only: parse the request body with the generated Zod schemas, call the orchestrator, map `WorkflowError.status` to the HTTP status, and shape the response. No business or analysis logic lives in routes anymore.
+
+When adding a new feature, add an agent (or extend an existing one), expose a workflow on `OrchestratorService`, and have the route delegate to it.

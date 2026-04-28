@@ -3,6 +3,7 @@ import { db, remindersTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
 import { CreateReminderBody, UpdateReminderBody } from "@workspace/api-zod";
+import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
 
 const router = Router();
 
@@ -25,29 +26,23 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  const { medicationName, dosage, frequency, reminderTime, startDate, endDate, notes } = parsed.data;
+  const result = await OrchestratorService.runReminderCreateWorkflow({
+    userId: req.userId!,
+    medicationName: parsed.data.medicationName,
+    dosage: parsed.data.dosage,
+    frequency: parsed.data.frequency,
+    reminderTime: parsed.data.reminderTime,
+    startDate: parsed.data.startDate,
+    endDate: parsed.data.endDate,
+    notes: parsed.data.notes,
+  });
 
-  const [reminder] = await db
-    .insert(remindersTable)
-    .values({
-      userId: req.userId!,
-      medicationName,
-      dosage,
-      frequency: frequency as typeof remindersTable.$inferInsert["frequency"],
-      reminderTime,
-      startDate,
-      endDate: endDate ?? null,
-      notes: notes ?? null,
-      isActive: true,
-    })
-    .returning();
-
-  if (!reminder) {
-    res.status(500).json({ error: "Failed to create reminder" });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
     return;
   }
 
-  res.status(201).json(formatReminder(reminder));
+  res.status(201).json(formatReminder(result.reminder));
 });
 
 router.put("/:id", async (req, res) => {

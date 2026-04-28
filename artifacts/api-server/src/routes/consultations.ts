@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
 import { CreateConsultationBody } from "@workspace/api-zod";
 import { formatDoctor } from "./doctors.js";
+import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
 
 const router = Router();
 
@@ -30,43 +31,20 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  const { doctorId, scheduledAt, durationMinutes, reason } = parsed.data;
+  const result = await OrchestratorService.runConsultationBookingWorkflow({
+    userId: req.userId!,
+    doctorId: parsed.data.doctorId,
+    scheduledAt: parsed.data.scheduledAt,
+    durationMinutes: parsed.data.durationMinutes,
+    reason: parsed.data.reason,
+  });
 
-  const [doctor] = await db
-    .select()
-    .from(doctorsTable)
-    .where(eq(doctorsTable.id, doctorId))
-    .limit(1);
-
-  if (!doctor || !doctor.isActive) {
-    res.status(404).json({ error: "Doctor not available" });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
     return;
   }
 
-  const scheduled = new Date(scheduledAt);
-  if (isNaN(scheduled.getTime()) || scheduled.getTime() < Date.now()) {
-    res.status(400).json({ error: "Scheduled time must be in the future" });
-    return;
-  }
-
-  const [consultation] = await db
-    .insert(consultationsTable)
-    .values({
-      userId: req.userId!,
-      doctorId,
-      scheduledAt: scheduled,
-      durationMinutes: durationMinutes ?? 30,
-      reason,
-      status: "pending",
-    })
-    .returning();
-
-  if (!consultation) {
-    res.status(500).json({ error: "Failed to create consultation" });
-    return;
-  }
-
-  res.status(201).json(formatConsultation(consultation, doctor));
+  res.status(201).json(formatConsultation(result.consultation, result.doctor));
 });
 
 router.get("/:id", async (req, res) => {
