@@ -70,7 +70,7 @@ export default function Dashboard() {
               <div>
                 <h3 className="font-semibold text-foreground">Find Pharmacy</h3>
                 <p className="text-sm text-muted-foreground mb-4">Locate a trusted pharmacy near you</p>
-                <Button size="sm" variant="outline" className="border-accent text-accent-foreground bg-white hover:bg-accent/10" asChild data-testid="button-find-pharmacy">
+                <Button size="sm" variant="outline" className="border-accent bg-white hover:bg-accent/10 text-[#0a0a0a]" asChild data-testid="button-find-pharmacy">
                   <Link href="/pharmacies">Search Pharmacies</Link>
                 </Button>
               </div>
