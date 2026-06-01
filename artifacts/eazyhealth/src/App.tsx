@@ -20,22 +20,37 @@ import Pharmacies from "@/pages/Pharmacies";
 import Reminders from "@/pages/Reminders";
 import Doctors from "@/pages/Doctors";
 import Consultations from "@/pages/Consultations";
+import DoctorDashboard from "@/pages/DoctorDashboard";
+import PharmacyDashboard from "@/pages/PharmacyDashboard";
 
 const queryClient = new QueryClient();
 
-function ProtectedRoute({ component: Component, adminOnly = false, ...rest }: any) {
+function homePathForRole(role: string | undefined) {
+  switch (role) {
+    case "admin":
+      return "/admin";
+    case "doctor":
+      return "/doctor";
+    case "pharmacy":
+      return "/pharmacy";
+    default:
+      return "/dashboard";
+  }
+}
+
+function ProtectedRoute({ component: Component, roles, ...rest }: any) {
   const { user, isLoading } = useAuth();
-  
+
   if (isLoading) {
     return <div className="flex h-screen items-center justify-center"><Spinner /></div>;
   }
-  
+
   if (!user) {
     return <Redirect to="/login" />;
   }
 
-  if (adminOnly && user.role !== "admin") {
-    return <Redirect to="/dashboard" />;
+  if (roles && !roles.includes(user.role)) {
+    return <Redirect to={homePathForRole(user.role)} />;
   }
 
   return <Component {...rest} />;
@@ -75,9 +90,17 @@ function Router() {
           {() => <ProtectedRoute component={Consultations} />}
         </Route>
         
+        {/* Provider Routes */}
+        <Route path="/doctor">
+          {() => <ProtectedRoute component={DoctorDashboard} roles={["doctor"]} />}
+        </Route>
+        <Route path="/pharmacy">
+          {() => <ProtectedRoute component={PharmacyDashboard} roles={["pharmacy"]} />}
+        </Route>
+
         {/* Admin Route */}
         <Route path="/admin">
-          {() => <ProtectedRoute component={Admin} adminOnly={true} />}
+          {() => <ProtectedRoute component={Admin} roles={["admin"]} />}
         </Route>
         
         <Route component={NotFound} />

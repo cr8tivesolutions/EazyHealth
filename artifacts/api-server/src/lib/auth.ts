@@ -52,12 +52,23 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   next();
 }
 
-export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
-  await requireAuth(req, res, async () => {
-    if (req.userRole !== "admin") {
-      res.status(403).json({ error: "Admin access required" });
-      return;
-    }
-    next();
-  });
+export function requireRole(
+  ...roles: string[]
+): (req: Request, res: Response, next: NextFunction) => Promise<void> {
+  return async (req, res, next) => {
+    await requireAuth(req, res, async () => {
+      if (!req.userRole || !roles.includes(req.userRole)) {
+        res.status(403).json({ error: "Insufficient permissions" });
+        return;
+      }
+      next();
+    });
+  };
 }
+
+export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  await requireRole("admin")(req, res, next);
+}
+
+export const requireDoctor = requireRole("doctor");
+export const requirePharmacy = requireRole("pharmacy");

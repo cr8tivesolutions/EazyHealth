@@ -1,5 +1,5 @@
 import { db, pharmaciesTable } from "@workspace/db";
-import { ilike, or, and, type SQL } from "drizzle-orm";
+import { ilike, or, and, eq, type SQL } from "drizzle-orm";
 
 export type PharmacyLocatorInput = {
   city?: string;
@@ -14,7 +14,7 @@ export type PharmacyLocatorResult =
 
 export class PharmacyLocatorAgent {
   static async run(input: PharmacyLocatorInput): Promise<PharmacyLocatorResult> {
-    const conditions: SQL[] = [];
+    const conditions: SQL[] = [eq(pharmaciesTable.isActive, true)];
 
     const city = input.city?.trim();
     if (city) {
@@ -34,10 +34,10 @@ export class PharmacyLocatorAgent {
       }
     }
 
-    const query = db.select().from(pharmaciesTable).$dynamic();
-    const filtered = conditions.length > 0
-      ? await query.where(and(...conditions))
-      : await query;
+    const filtered = await db
+      .select()
+      .from(pharmaciesTable)
+      .where(and(...conditions));
 
     return { ok: true, pharmacies: filtered };
   }

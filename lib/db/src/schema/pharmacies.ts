@@ -1,9 +1,11 @@
-import { pgTable, serial, text, boolean, doublePrecision } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, boolean, doublePrecision, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { usersTable } from "./users";
 
 export const pharmaciesTable = pgTable("pharmacies", {
   id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   city: text("city").notNull(),
   state: text("state").notNull(),
@@ -11,6 +13,7 @@ export const pharmaciesTable = pgTable("pharmacies", {
   phone: text("phone"),
   openHours: text("open_hours"),
   isOpen24h: boolean("is_open_24h").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
 });

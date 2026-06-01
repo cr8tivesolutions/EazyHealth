@@ -44,6 +44,7 @@ router.get("/:id", async (req, res) => {
 export function formatDoctor(doctor: typeof doctorsTable.$inferSelect) {
   return {
     id: doctor.id,
+    userId: doctor.userId,
     name: doctor.name,
     specialty: doctor.specialty,
     bio: doctor.bio,

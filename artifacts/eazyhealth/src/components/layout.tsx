@@ -6,9 +6,45 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
+const PATIENT_LINKS = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/reports", label: "Reports" },
+  { href: "/doctors", label: "Doctors" },
+  { href: "/consultations", label: "My Consultations" },
+  { href: "/pharmacies", label: "Pharmacies" },
+  { href: "/reminders", label: "Reminders" },
+];
+
+function navLinksForRole(role: string | undefined) {
+  switch (role) {
+    case "admin":
+      return [{ href: "/admin", label: "Admin" }];
+    case "doctor":
+      return [{ href: "/doctor", label: "Doctor Dashboard" }];
+    case "pharmacy":
+      return [{ href: "/pharmacy", label: "Pharmacy Dashboard" }];
+    default:
+      return PATIENT_LINKS;
+  }
+}
+
+function homePathForRole(role: string | undefined) {
+  switch (role) {
+    case "admin":
+      return "/admin";
+    case "doctor":
+      return "/doctor";
+    case "pharmacy":
+      return "/pharmacy";
+    default:
+      return "/dashboard";
+  }
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout: localLogout } = useAuth();
   const logoutMutation = useLogout();
+  const navLinks = navLinksForRole(user?.role);
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined, {
@@ -23,7 +59,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="min-h-[100dvh] flex flex-col">
       <header className="border-b bg-white sticky top-0 z-50">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-2 group">
+          <Link href={user ? homePathForRole(user.role) : "/"} className="flex items-center gap-2 group">
             <div className="bg-primary/10 p-2 rounded-lg group-hover:bg-primary/20 transition-colors">
               <HeartPulse className="w-6 h-6 text-primary" />
             </div>
@@ -46,26 +82,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
             ) : (
               <div className="flex items-center gap-4">
                 <div className="hidden md:flex items-center gap-1">
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="/dashboard">Dashboard</Link>
-                  </Button>
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="/reports">Reports</Link>
-                  </Button>
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="/doctors">Doctors</Link>
-                  </Button>
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="/pharmacies">Pharmacies</Link>
-                  </Button>
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="/reminders">Reminders</Link>
-                  </Button>
-                  {user.role === "admin" && (
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link href="/admin">Admin</Link>
+                  {navLinks.map((link) => (
+                    <Button key={link.href} variant="ghost" size="sm" asChild>
+                      <Link href={link.href}>{link.label}</Link>
                     </Button>
-                  )}
+                  ))}
                 </div>
                 
                 <DropdownMenu>
@@ -87,29 +108,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         </p>
                       </div>
                     </div>
-                    <DropdownMenuItem className="md:hidden" asChild>
-                      <Link href="/dashboard">Dashboard</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="md:hidden" asChild>
-                      <Link href="/reports">Reports</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="md:hidden" asChild>
-                      <Link href="/doctors">Doctors</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="md:hidden" asChild>
-                      <Link href="/consultations">My Consultations</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="md:hidden" asChild>
-                      <Link href="/pharmacies">Pharmacies</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="md:hidden" asChild>
-                      <Link href="/reminders">Reminders</Link>
-                    </DropdownMenuItem>
-                    {user.role === "admin" && (
-                       <DropdownMenuItem className="md:hidden" asChild>
-                        <Link href="/admin">Admin</Link>
+                    {navLinks.map((link) => (
+                      <DropdownMenuItem key={link.href} className="md:hidden" asChild>
+                        <Link href={link.href}>{link.label}</Link>
                       </DropdownMenuItem>
-                    )}
+                    ))}
                     <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
                       Log out
                     </DropdownMenuItem>

@@ -4,6 +4,7 @@ import {
   useGetConsultations,
   getGetConsultationsQueryKey,
   useCancelConsultation,
+  useRevokeConsultationReport,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -21,6 +22,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Hourglass,
+  FileText,
+  ShieldOff,
 } from "lucide-react";
 
 const STATUS_STYLES: Record<string, { label: string; className: string; icon: typeof Clock }> = {
@@ -64,6 +67,26 @@ export default function Consultations() {
     query: { queryKey: getGetConsultationsQueryKey() },
   });
   const cancelMutation = useCancelConsultation();
+  const revokeMutation = useRevokeConsultationReport();
+
+  const handleRevoke = (id: number) => {
+    revokeMutation.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          toast({ title: "Report access revoked" });
+          queryClient.invalidateQueries({ queryKey: getGetConsultationsQueryKey() });
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Could not revoke access",
+            description: err?.error ?? err?.message ?? "Please try again.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
 
   const handleCancel = (id: number) => {
     cancelMutation.mutate(
@@ -168,6 +191,25 @@ export default function Consultations() {
                           <div className="mt-3 p-2 rounded-md bg-muted/50 text-sm">
                             <span className="font-medium">Note from EazyHealth: </span>
                             {c.adminNotes}
+                          </div>
+                        )}
+                        {c.hasSharedReport && (
+                          <div className="mt-3 flex items-center justify-between gap-2 p-2 rounded-md border border-primary/20 bg-primary/5 text-sm">
+                            <span className="flex items-center gap-1.5 text-primary">
+                              <FileText className="w-4 h-4" />
+                              Report shared with this doctor
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:text-destructive h-7"
+                              onClick={() => handleRevoke(c.id)}
+                              disabled={revokeMutation.isPending}
+                              data-testid={`button-revoke-${c.id}`}
+                            >
+                              <ShieldOff className="w-3.5 h-3.5 mr-1" />
+                              Revoke
+                            </Button>
                           </div>
                         )}
                       </div>

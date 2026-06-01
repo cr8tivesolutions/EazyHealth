@@ -46,7 +46,7 @@ export default function Register() {
       onError: (err) => {
         toast({ 
           title: "Registration failed", 
-          description: err.error || "An error occurred. Please try again.",
+          description: err.data?.error || "An error occurred. Please try again.",
           variant: "destructive"
         });
       }

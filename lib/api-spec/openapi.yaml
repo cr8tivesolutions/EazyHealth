@@ -24,6 +24,10 @@ tags:
     description: Doctors directory
   - name: consultations
     description: Virtual doctor consultations
+  - name: doctor
+    description: Doctor provider dashboard
+  - name: pharmacy
+    description: Pharmacy provider dashboard
 
 paths:
   /healthz:
@@ -499,6 +503,356 @@ paths:
                 items:
                   $ref: "#/components/schemas/Report"
 
+  /admin/users/{id}/role:
+    patch:
+      operationId: updateUserRole
+      tags: [admin]
+      summary: Change a user's role (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRoleBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/doctors:
+    get:
+      operationId: getAdminDoctors
+      tags: [admin]
+      summary: List all doctors including inactive (admin)
+      responses:
+        "200":
+          description: All doctors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Doctor"
+    post:
+      operationId: createAdminDoctor
+      tags: [admin]
+      summary: Create a doctor (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminDoctorBody"
+      responses:
+        "201":
+          description: Doctor created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/doctors/{id}:
+    patch:
+      operationId: updateAdminDoctor
+      tags: [admin]
+      summary: Update a doctor, assign a login user, or toggle active (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminDoctorBody"
+      responses:
+        "200":
+          description: Updated doctor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/pharmacies:
+    get:
+      operationId: getAdminPharmacies
+      tags: [admin]
+      summary: List all pharmacies including inactive (admin)
+      responses:
+        "200":
+          description: All pharmacies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Pharmacy"
+    post:
+      operationId: createAdminPharmacy
+      tags: [admin]
+      summary: Create a pharmacy (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminPharmacyBody"
+      responses:
+        "201":
+          description: Pharmacy created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacy"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/pharmacies/{id}:
+    patch:
+      operationId: updateAdminPharmacy
+      tags: [admin]
+      summary: Update a pharmacy, assign a login user, or toggle active (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminPharmacyBody"
+      responses:
+        "200":
+          description: Updated pharmacy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacy"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /doctor/consultations:
+    get:
+      operationId: getDoctorConsultations
+      tags: [doctor]
+      summary: List consultations assigned to the logged-in doctor
+      responses:
+        "200":
+          description: Assigned consultations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Consultation"
+        "403":
+          description: Not a doctor / no linked doctor profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /doctor/consultations/{id}:
+    patch:
+      operationId: updateDoctorConsultation
+      tags: [doctor]
+      summary: Update status / meeting link for an assigned consultation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDoctorConsultationBody"
+      responses:
+        "200":
+          description: Updated consultation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consultation"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found / not assigned to this doctor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /doctor/consultations/{id}/report:
+    get:
+      operationId: getDoctorConsultationReport
+      tags: [doctor]
+      summary: View the patient's shared report for a consultation (consent-gated)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Shared report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "403":
+          description: No active consent for this report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found / not assigned to this doctor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /pharmacy/me:
+    get:
+      operationId: getPharmacyProfile
+      tags: [pharmacy]
+      summary: Get the pharmacy profile linked to the logged-in pharmacy user
+      responses:
+        "200":
+          description: Pharmacy profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacy"
+        "404":
+          description: No pharmacy linked to this account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updatePharmacyProfile
+      tags: [pharmacy]
+      summary: Update editable fields of the linked pharmacy profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePharmacyProfileBody"
+      responses:
+        "200":
+          description: Updated pharmacy profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacy"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No pharmacy linked to this account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /consultations/{id}/report-access:
+    delete:
+      operationId: revokeConsultationReport
+      tags: [consultations]
+      summary: Revoke a previously shared report for a consultation (patient)
+      description: Patients may revoke report access before the consultation is completed.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Access revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consultation"
+        "404":
+          description: Consultation or share not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -580,7 +934,7 @@ components:
           nullable: true
         role:
           type: string
-          enum: [patient, admin]
+          enum: [patient, admin, doctor, pharmacy]
         createdAt:
           type: string
           format: date-time
@@ -675,6 +1029,9 @@ components:
       properties:
         id:
           type: integer
+        userId:
+          type: integer
+          nullable: true
         name:
           type: string
         city:
@@ -691,6 +1048,8 @@ components:
           nullable: true
         isOpen24h:
           type: boolean
+        isActive:
+          type: boolean
         latitude:
           type: number
           nullable: true
@@ -704,6 +1063,7 @@ components:
         - state
         - address
         - isOpen24h
+        - isActive
 
     CreateReminderBody:
       type: object
@@ -805,6 +1165,9 @@ components:
       properties:
         id:
           type: integer
+        userId:
+          type: integer
+          nullable: true
         name:
           type: string
         specialty:
@@ -851,6 +1214,13 @@ components:
           type: integer
         reason:
           type: string
+        reportId:
+          type: integer
+          nullable: true
+          description: Optional report to share with the doctor for this consultation only.
+        shareReportConsent:
+          type: boolean
+          description: Must be true to share the attached report. Sharing is rejected without consent.
       required:
         - doctorId
         - scheduledAt
@@ -906,6 +1276,13 @@ components:
         patientEmail:
           type: string
           nullable: true
+        sharedReportId:
+          type: integer
+          nullable: true
+          description: Id of the report the patient shared for this consultation, if any.
+        hasSharedReport:
+          type: boolean
+          description: Whether an active consent-based report share exists for this consultation.
       required:
         - id
         - userId
@@ -950,3 +1327,155 @@ components:
         - totalReminders
         - reportsByType
         - recentReports
+
+    UpdateUserRoleBody:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [patient, admin, doctor, pharmacy]
+      required:
+        - role
+
+    CreateAdminDoctorBody:
+      type: object
+      properties:
+        name:
+          type: string
+        specialty:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+          nullable: true
+        yearsExperience:
+          type: integer
+        consultationFee:
+          type: integer
+        languages:
+          type: array
+          items:
+            type: string
+        availableDays:
+          type: array
+          items:
+            type: string
+        userId:
+          type: integer
+          nullable: true
+        isActive:
+          type: boolean
+      required:
+        - name
+        - specialty
+        - bio
+
+    UpdateAdminDoctorBody:
+      type: object
+      properties:
+        name:
+          type: string
+        specialty:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+          nullable: true
+        yearsExperience:
+          type: integer
+        consultationFee:
+          type: integer
+        languages:
+          type: array
+          items:
+            type: string
+        availableDays:
+          type: array
+          items:
+            type: string
+        userId:
+          type: integer
+          nullable: true
+        isActive:
+          type: boolean
+
+    CreateAdminPharmacyBody:
+      type: object
+      properties:
+        name:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        openHours:
+          type: string
+          nullable: true
+        isOpen24h:
+          type: boolean
+        userId:
+          type: integer
+          nullable: true
+        isActive:
+          type: boolean
+      required:
+        - name
+        - city
+        - state
+        - address
+
+    UpdateAdminPharmacyBody:
+      type: object
+      properties:
+        name:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        openHours:
+          type: string
+          nullable: true
+        isOpen24h:
+          type: boolean
+        userId:
+          type: integer
+          nullable: true
+        isActive:
+          type: boolean
+
+    UpdatePharmacyProfileBody:
+      type: object
+      properties:
+        address:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        openHours:
+          type: string
+          nullable: true
+        isOpen24h:
+          type: boolean
+
+    UpdateDoctorConsultationBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, confirmed, completed, cancelled]
+        meetingLink:
+          type: string
+          nullable: true

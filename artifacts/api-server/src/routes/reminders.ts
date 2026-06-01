@@ -72,8 +72,12 @@ router.put("/:id", async (req, res) => {
       ...(updateData.dosage !== undefined && { dosage: updateData.dosage }),
       ...(updateData.frequency !== undefined && { frequency: updateData.frequency as typeof remindersTable.$inferInsert["frequency"] }),
       ...(updateData.reminderTime !== undefined && { reminderTime: updateData.reminderTime }),
-      ...(updateData.startDate !== undefined && { startDate: updateData.startDate }),
-      ...(updateData.endDate !== undefined && { endDate: updateData.endDate }),
+      ...(updateData.startDate !== undefined && {
+        startDate: toDateString(updateData.startDate),
+      }),
+      ...(updateData.endDate !== undefined && {
+        endDate: updateData.endDate === null ? null : toDateString(updateData.endDate),
+      }),
       ...(updateData.notes !== undefined && { notes: updateData.notes }),
       ...(updateData.isActive !== undefined && { isActive: updateData.isActive }),
     })
@@ -104,6 +108,10 @@ router.delete("/:id", async (req, res) => {
   await db.delete(remindersTable).where(eq(remindersTable.id, id));
   res.json({ message: "Reminder deleted successfully" });
 });
+
+function toDateString(value: Date | string): string {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
+}
 
 function formatReminder(reminder: typeof remindersTable.$inferSelect) {
   return {

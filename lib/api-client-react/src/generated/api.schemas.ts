@@ -35,6 +35,8 @@ export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 export const UserRole = {
   patient: "patient",
   admin: "admin",
+  doctor: "doctor",
+  pharmacy: "pharmacy",
 } as const;
 
 export interface User {
@@ -103,6 +105,7 @@ export interface Report {
 
 export interface Pharmacy {
   id: number;
+  userId?: number | null;
   name: string;
   city: string;
   state: string;
@@ -110,6 +113,7 @@ export interface Pharmacy {
   phone?: string | null;
   openHours?: string | null;
   isOpen24h: boolean;
+  isActive: boolean;
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -173,6 +177,7 @@ export interface Reminder {
 
 export interface Doctor {
   id: number;
+  userId?: number | null;
   name: string;
   specialty: string;
   bio: string;
@@ -189,6 +194,10 @@ export interface CreateConsultationBody {
   scheduledAt: string;
   durationMinutes?: number;
   reason: string;
+  /** Optional report to share with the doctor for this consultation only. */
+  reportId?: number | null;
+  /** Must be true to share the attached report. Sharing is rejected without consent. */
+  shareReportConsent?: boolean;
 }
 
 export type UpdateConsultationBodyStatus =
@@ -231,6 +240,10 @@ export interface Consultation {
   doctor?: Doctor | null;
   patientName?: string | null;
   patientEmail?: string | null;
+  /** Id of the report the patient shared for this consultation, if any. */
+  sharedReportId?: number | null;
+  /** Whether an active consent-based report share exists for this consultation. */
+  hasSharedReport?: boolean;
 }
 
 export type AdminStatsReportsByTypeItem = {
@@ -245,6 +258,92 @@ export interface AdminStats {
   totalReminders: number;
   reportsByType: AdminStatsReportsByTypeItem[];
   recentReports: Report[];
+}
+
+export type UpdateUserRoleBodyRole =
+  (typeof UpdateUserRoleBodyRole)[keyof typeof UpdateUserRoleBodyRole];
+
+export const UpdateUserRoleBodyRole = {
+  patient: "patient",
+  admin: "admin",
+  doctor: "doctor",
+  pharmacy: "pharmacy",
+} as const;
+
+export interface UpdateUserRoleBody {
+  role: UpdateUserRoleBodyRole;
+}
+
+export interface CreateAdminDoctorBody {
+  name: string;
+  specialty: string;
+  bio: string;
+  photoUrl?: string | null;
+  yearsExperience?: number;
+  consultationFee?: number;
+  languages?: string[];
+  availableDays?: string[];
+  userId?: number | null;
+  isActive?: boolean;
+}
+
+export interface UpdateAdminDoctorBody {
+  name?: string;
+  specialty?: string;
+  bio?: string;
+  photoUrl?: string | null;
+  yearsExperience?: number;
+  consultationFee?: number;
+  languages?: string[];
+  availableDays?: string[];
+  userId?: number | null;
+  isActive?: boolean;
+}
+
+export interface CreateAdminPharmacyBody {
+  name: string;
+  city: string;
+  state: string;
+  address: string;
+  phone?: string | null;
+  openHours?: string | null;
+  isOpen24h?: boolean;
+  userId?: number | null;
+  isActive?: boolean;
+}
+
+export interface UpdateAdminPharmacyBody {
+  name?: string;
+  city?: string;
+  state?: string;
+  address?: string;
+  phone?: string | null;
+  openHours?: string | null;
+  isOpen24h?: boolean;
+  userId?: number | null;
+  isActive?: boolean;
+}
+
+export interface UpdatePharmacyProfileBody {
+  address?: string;
+  phone?: string | null;
+  openHours?: string | null;
+  isOpen24h?: boolean;
+}
+
+export type UpdateDoctorConsultationBodyStatus =
+  (typeof UpdateDoctorConsultationBodyStatus)[keyof typeof UpdateDoctorConsultationBodyStatus];
+
+export const UpdateDoctorConsultationBodyStatus = {
+  pending: "pending",
+  confirmed: "confirmed",
+  completed: "completed",
+  cancelled: "cancelled",
+} as const;
+
+export interface UpdateDoctorConsultationBody {
+  status?: UpdateDoctorConsultationBodyStatus;
+  meetingLink?: string | null;
 }
 
 export type GetPharmaciesParams = {

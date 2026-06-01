@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { db, consultationsTable, doctorsTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { db, consultationsTable, doctorsTable, consultationReportAccessTable } from "@workspace/db";
+import { eq, desc, inArray } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
 import { CreateConsultationBody } from "@workspace/api-zod";
 import { formatDoctor } from "./doctors.js";
-import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
+import { OrchestratorService, accessIsActive } from "../orchestrator/OrchestratorService.js";
 
 const router = Router();
 
@@ -21,7 +21,20 @@ router.get("/", async (req, res) => {
     .where(eq(consultationsTable.userId, req.userId!))
     .orderBy(desc(consultationsTable.scheduledAt));
 
-  res.json(rows.map((r) => formatConsultation(r.consultation, r.doctor)));
+  const accessByConsultation = await loadAccessByConsultation(
+    rows.map((r) => ({ id: r.consultation.id, status: r.consultation.status })),
+  );
+
+  res.json(
+    rows.map((r) =>
+      formatConsultation(
+        r.consultation,
+        r.doctor,
+        null,
+        accessByConsultation.get(r.consultation.id),
+      ),
+    ),
+  );
 });
 
 router.post("/", async (req, res) => {
@@ -37,6 +50,8 @@ router.post("/", async (req, res) => {
     scheduledAt: parsed.data.scheduledAt,
     durationMinutes: parsed.data.durationMinutes,
     reason: parsed.data.reason,
+    reportId: parsed.data.reportId,
+    shareReportConsent: parsed.data.shareReportConsent,
   });
 
   if (!result.ok) {
@@ -44,7 +59,43 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  res.status(201).json(formatConsultation(result.consultation, result.doctor));
+  res.status(201).json(
+    formatConsultation(result.consultation, result.doctor, null, {
+      sharedReportId: result.sharedReportId,
+      hasSharedReport: result.sharedReportId !== null,
+    }),
+  );
+});
+
+router.delete("/:id/report-access", async (req, res) => {
+  const id = parseInt(req.params["id"]!);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid consultation ID" });
+    return;
+  }
+
+  const result = await OrchestratorService.runRevokeReportAccessWorkflow({
+    userId: req.userId!,
+    consultationId: id,
+  });
+
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  const [doctor] = await db
+    .select()
+    .from(doctorsTable)
+    .where(eq(doctorsTable.id, result.consultation.doctorId))
+    .limit(1);
+
+  res.json(
+    formatConsultation(result.consultation, doctor ?? null, null, {
+      sharedReportId: null,
+      hasSharedReport: false,
+    }),
+  );
 });
 
 router.get("/:id", async (req, res) => {
@@ -107,10 +158,42 @@ router.delete("/:id", async (req, res) => {
   res.json(formatConsultation(updated!, doctor ?? null));
 });
 
+export async function loadAccessByConsultation(
+  consultations: { id: number; status: string }[],
+): Promise<Map<number, { sharedReportId: number | null; hasSharedReport: boolean }>> {
+  const map = new Map<number, { sharedReportId: number | null; hasSharedReport: boolean }>();
+  if (consultations.length === 0) return map;
+
+  const statusById = new Map(consultations.map((c) => [c.id, c.status]));
+  const rows = await db
+    .select()
+    .from(consultationReportAccessTable)
+    .where(
+      inArray(
+        consultationReportAccessTable.consultationId,
+        consultations.map((c) => c.id),
+      ),
+    )
+    .orderBy(desc(consultationReportAccessTable.createdAt));
+
+  for (const access of rows) {
+    if (map.has(access.consultationId)) continue;
+    const status = statusById.get(access.consultationId) ?? "";
+    const active = accessIsActive(access, status);
+    map.set(access.consultationId, {
+      sharedReportId: active ? access.reportId : null,
+      hasSharedReport: active,
+    });
+  }
+
+  return map;
+}
+
 export function formatConsultation(
   consultation: typeof consultationsTable.$inferSelect,
   doctor: typeof doctorsTable.$inferSelect | null,
   patient?: { name: string; email: string } | null,
+  access?: { sharedReportId: number | null; hasSharedReport: boolean },
 ) {
   return {
     id: consultation.id,
@@ -126,6 +209,8 @@ export function formatConsultation(
     doctor: doctor ? formatDoctor(doctor) : null,
     patientName: patient?.name ?? null,
     patientEmail: patient?.email ?? null,
+    sharedReportId: access?.sharedReportId ?? null,
+    hasSharedReport: access?.hasSharedReport ?? false,
   };
 }
 

@@ -1,0 +1,1 @@
+- [EazyHealth app notes](eazyhealth.md) — real DB user data (don't reseed; seeded creds absent), generated-client error shape (err.data?.error), consent-scoped report sharing model.

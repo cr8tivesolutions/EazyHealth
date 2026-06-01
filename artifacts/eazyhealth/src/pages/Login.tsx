@@ -37,12 +37,20 @@ export default function Login() {
       onSuccess: (res) => {
         login(res.user, res.token);
         toast({ title: "Welcome back!", description: "Successfully logged in." });
-        setLocation("/dashboard");
+        const dest =
+          res.user.role === "admin"
+            ? "/admin"
+            : res.user.role === "doctor"
+              ? "/doctor"
+              : res.user.role === "pharmacy"
+                ? "/pharmacy"
+                : "/dashboard";
+        setLocation(dest);
       },
       onError: (err) => {
         toast({ 
           title: "Login failed", 
-          description: err.error || "An error occurred. Please try again.",
+          description: err.data?.error || "An error occurred. Please try again.",
           variant: "destructive"
         });
       }

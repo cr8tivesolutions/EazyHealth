@@ -10,8 +10,17 @@ import {
 } from "@workspace/db";
 import { desc, count, eq } from "drizzle-orm";
 import { requireAdmin } from "../lib/auth.js";
-import { UpdateAdminConsultationBody } from "@workspace/api-zod";
+import {
+  UpdateAdminConsultationBody,
+  UpdateUserRoleBody,
+  CreateAdminDoctorBody,
+  UpdateAdminDoctorBody,
+  CreateAdminPharmacyBody,
+  UpdateAdminPharmacyBody,
+} from "@workspace/api-zod";
 import { formatConsultation } from "./consultations.js";
+import { formatDoctor } from "./doctors.js";
+import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
 
 const router = Router();
 
@@ -176,6 +185,138 @@ router.get("/reports", async (_req, res) => {
       createdAt: r.createdAt,
     }))
   );
+});
+
+router.patch("/users/:id/role", async (req, res) => {
+  const id = parseInt(req.params["id"]!);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid user ID" });
+    return;
+  }
+
+  const parsed = UpdateUserRoleBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runUserRoleChangeWorkflow({
+    userId: id,
+    role: parsed.data.role,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json({
+    id: result.user.id,
+    name: result.user.name,
+    email: result.user.email,
+    phone: result.user.phone,
+    role: result.user.role,
+    createdAt: result.user.createdAt,
+  });
+});
+
+router.get("/doctors", async (_req, res) => {
+  const doctors = await db.select().from(doctorsTable).orderBy(desc(doctorsTable.id));
+  res.json(doctors.map(formatDoctor));
+});
+
+router.post("/doctors", async (req, res) => {
+  const parsed = CreateAdminDoctorBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runDoctorUpsertWorkflow({
+    mode: "create",
+    fields: parsed.data,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.status(201).json(formatDoctor(result.doctor));
+});
+
+router.patch("/doctors/:id", async (req, res) => {
+  const id = parseInt(req.params["id"]!);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid doctor ID" });
+    return;
+  }
+
+  const parsed = UpdateAdminDoctorBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runDoctorUpsertWorkflow({
+    mode: "update",
+    doctorId: id,
+    fields: parsed.data,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json(formatDoctor(result.doctor));
+});
+
+router.get("/pharmacies", async (_req, res) => {
+  const pharmacies = await db.select().from(pharmaciesTable).orderBy(desc(pharmaciesTable.id));
+  res.json(pharmacies);
+});
+
+router.post("/pharmacies", async (req, res) => {
+  const parsed = CreateAdminPharmacyBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runPharmacyUpsertWorkflow({
+    mode: "create",
+    fields: parsed.data,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.status(201).json(result.pharmacy);
+});
+
+router.patch("/pharmacies/:id", async (req, res) => {
+  const id = parseInt(req.params["id"]!);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid pharmacy ID" });
+    return;
+  }
+
+  const parsed = UpdateAdminPharmacyBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runPharmacyUpsertWorkflow({
+    mode: "update",
+    pharmacyId: id,
+    fields: parsed.data,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json(result.pharmacy);
 });
 
 export default router;

@@ -40,7 +40,7 @@ export const LoginResponse = zod.object({
     name: zod.string(),
     email: zod.string(),
     phone: zod.string().nullish(),
-    role: zod.enum(["patient", "admin"]),
+    role: zod.enum(["patient", "admin", "doctor", "pharmacy"]),
     createdAt: zod.coerce.date(),
   }),
   token: zod.string(),
@@ -61,7 +61,7 @@ export const GetMeResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   phone: zod.string().nullish(),
-  role: zod.enum(["patient", "admin"]),
+  role: zod.enum(["patient", "admin", "doctor", "pharmacy"]),
   createdAt: zod.coerce.date(),
 });
 
@@ -156,6 +156,7 @@ export const GetPharmaciesQueryParams = zod.object({
 
 export const GetPharmaciesResponseItem = zod.object({
   id: zod.number(),
+  userId: zod.number().nullish(),
   name: zod.string(),
   city: zod.string(),
   state: zod.string(),
@@ -163,6 +164,7 @@ export const GetPharmaciesResponseItem = zod.object({
   phone: zod.string().nullish(),
   openHours: zod.string().nullish(),
   isOpen24h: zod.boolean(),
+  isActive: zod.boolean(),
   latitude: zod.number().nullish(),
   longitude: zod.number().nullish(),
 });
@@ -265,6 +267,7 @@ export const GetDoctorsQueryParams = zod.object({
 
 export const GetDoctorsResponseItem = zod.object({
   id: zod.number(),
+  userId: zod.number().nullish(),
   name: zod.string(),
   specialty: zod.string(),
   bio: zod.string(),
@@ -286,6 +289,7 @@ export const GetDoctorParams = zod.object({
 
 export const GetDoctorResponse = zod.object({
   id: zod.number(),
+  userId: zod.number().nullish(),
   name: zod.string(),
   specialty: zod.string(),
   bio: zod.string(),
@@ -314,6 +318,7 @@ export const GetConsultationsResponseItem = zod.object({
   doctor: zod
     .object({
       id: zod.number(),
+      userId: zod.number().nullish(),
       name: zod.string(),
       specialty: zod.string(),
       bio: zod.string(),
@@ -327,6 +332,18 @@ export const GetConsultationsResponseItem = zod.object({
     .nullish(),
   patientName: zod.string().nullish(),
   patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
 });
 export const GetConsultationsResponse = zod.array(GetConsultationsResponseItem);
 
@@ -338,6 +355,18 @@ export const CreateConsultationBody = zod.object({
   scheduledAt: zod.coerce.date(),
   durationMinutes: zod.number().optional(),
   reason: zod.string(),
+  reportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Optional report to share with the doctor for this consultation only.",
+    ),
+  shareReportConsent: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Must be true to share the attached report. Sharing is rejected without consent.",
+    ),
 });
 
 /**
@@ -361,6 +390,7 @@ export const GetConsultationResponse = zod.object({
   doctor: zod
     .object({
       id: zod.number(),
+      userId: zod.number().nullish(),
       name: zod.string(),
       specialty: zod.string(),
       bio: zod.string(),
@@ -374,6 +404,18 @@ export const GetConsultationResponse = zod.object({
     .nullish(),
   patientName: zod.string().nullish(),
   patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
 });
 
 /**
@@ -398,6 +440,7 @@ export const CancelConsultationResponse = zod.object({
   doctor: zod
     .object({
       id: zod.number(),
+      userId: zod.number().nullish(),
       name: zod.string(),
       specialty: zod.string(),
       bio: zod.string(),
@@ -411,6 +454,18 @@ export const CancelConsultationResponse = zod.object({
     .nullish(),
   patientName: zod.string().nullish(),
   patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
 });
 
 /**
@@ -430,6 +485,7 @@ export const GetAdminConsultationsResponseItem = zod.object({
   doctor: zod
     .object({
       id: zod.number(),
+      userId: zod.number().nullish(),
       name: zod.string(),
       specialty: zod.string(),
       bio: zod.string(),
@@ -443,6 +499,18 @@ export const GetAdminConsultationsResponseItem = zod.object({
     .nullish(),
   patientName: zod.string().nullish(),
   patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
 });
 export const GetAdminConsultationsResponse = zod.array(
   GetAdminConsultationsResponseItem,
@@ -477,6 +545,7 @@ export const UpdateAdminConsultationResponse = zod.object({
   doctor: zod
     .object({
       id: zod.number(),
+      userId: zod.number().nullish(),
       name: zod.string(),
       specialty: zod.string(),
       bio: zod.string(),
@@ -490,6 +559,18 @@ export const UpdateAdminConsultationResponse = zod.object({
     .nullish(),
   patientName: zod.string().nullish(),
   patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
 });
 
 /**
@@ -537,7 +618,7 @@ export const GetAdminUsersResponseItem = zod.object({
   name: zod.string(),
   email: zod.string(),
   phone: zod.string().nullish(),
-  role: zod.enum(["patient", "admin"]),
+  role: zod.enum(["patient", "admin", "doctor", "pharmacy"]),
   createdAt: zod.coerce.date(),
 });
 export const GetAdminUsersResponse = zod.array(GetAdminUsersResponseItem);
@@ -565,3 +646,385 @@ export const GetAdminReportsResponseItem = zod.object({
   createdAt: zod.coerce.date(),
 });
 export const GetAdminReportsResponse = zod.array(GetAdminReportsResponseItem);
+
+/**
+ * @summary Change a user's role (admin)
+ */
+export const UpdateUserRoleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateUserRoleBody = zod.object({
+  role: zod.enum(["patient", "admin", "doctor", "pharmacy"]),
+});
+
+export const UpdateUserRoleResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  role: zod.enum(["patient", "admin", "doctor", "pharmacy"]),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List all doctors including inactive (admin)
+ */
+export const GetAdminDoctorsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  specialty: zod.string(),
+  bio: zod.string(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number(),
+  consultationFee: zod.number(),
+  languages: zod.array(zod.string()),
+  availableDays: zod.array(zod.string()),
+  isActive: zod.boolean(),
+});
+export const GetAdminDoctorsResponse = zod.array(GetAdminDoctorsResponseItem);
+
+/**
+ * @summary Create a doctor (admin)
+ */
+export const CreateAdminDoctorBody = zod.object({
+  name: zod.string(),
+  specialty: zod.string(),
+  bio: zod.string(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number().optional(),
+  consultationFee: zod.number().optional(),
+  languages: zod.array(zod.string()).optional(),
+  availableDays: zod.array(zod.string()).optional(),
+  userId: zod.number().nullish(),
+  isActive: zod.boolean().optional(),
+});
+
+/**
+ * @summary Update a doctor, assign a login user, or toggle active (admin)
+ */
+export const UpdateAdminDoctorParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateAdminDoctorBody = zod.object({
+  name: zod.string().optional(),
+  specialty: zod.string().optional(),
+  bio: zod.string().optional(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number().optional(),
+  consultationFee: zod.number().optional(),
+  languages: zod.array(zod.string()).optional(),
+  availableDays: zod.array(zod.string()).optional(),
+  userId: zod.number().nullish(),
+  isActive: zod.boolean().optional(),
+});
+
+export const UpdateAdminDoctorResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  specialty: zod.string(),
+  bio: zod.string(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number(),
+  consultationFee: zod.number(),
+  languages: zod.array(zod.string()),
+  availableDays: zod.array(zod.string()),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary List all pharmacies including inactive (admin)
+ */
+export const GetAdminPharmaciesResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  address: zod.string(),
+  phone: zod.string().nullish(),
+  openHours: zod.string().nullish(),
+  isOpen24h: zod.boolean(),
+  isActive: zod.boolean(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+export const GetAdminPharmaciesResponse = zod.array(
+  GetAdminPharmaciesResponseItem,
+);
+
+/**
+ * @summary Create a pharmacy (admin)
+ */
+export const CreateAdminPharmacyBody = zod.object({
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  address: zod.string(),
+  phone: zod.string().nullish(),
+  openHours: zod.string().nullish(),
+  isOpen24h: zod.boolean().optional(),
+  userId: zod.number().nullish(),
+  isActive: zod.boolean().optional(),
+});
+
+/**
+ * @summary Update a pharmacy, assign a login user, or toggle active (admin)
+ */
+export const UpdateAdminPharmacyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateAdminPharmacyBody = zod.object({
+  name: zod.string().optional(),
+  city: zod.string().optional(),
+  state: zod.string().optional(),
+  address: zod.string().optional(),
+  phone: zod.string().nullish(),
+  openHours: zod.string().nullish(),
+  isOpen24h: zod.boolean().optional(),
+  userId: zod.number().nullish(),
+  isActive: zod.boolean().optional(),
+});
+
+export const UpdateAdminPharmacyResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  address: zod.string(),
+  phone: zod.string().nullish(),
+  openHours: zod.string().nullish(),
+  isOpen24h: zod.boolean(),
+  isActive: zod.boolean(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
+/**
+ * @summary List consultations assigned to the logged-in doctor
+ */
+export const GetDoctorConsultationsResponseItem = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      userId: zod.number().nullish(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
+});
+export const GetDoctorConsultationsResponse = zod.array(
+  GetDoctorConsultationsResponseItem,
+);
+
+/**
+ * @summary Update status / meeting link for an assigned consultation
+ */
+export const UpdateDoctorConsultationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateDoctorConsultationBody = zod.object({
+  status: zod
+    .enum(["pending", "confirmed", "completed", "cancelled"])
+    .optional(),
+  meetingLink: zod.string().nullish(),
+});
+
+export const UpdateDoctorConsultationResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      userId: zod.number().nullish(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
+});
+
+/**
+ * @summary View the patient's shared report for a consultation (consent-gated)
+ */
+export const GetDoctorConsultationReportParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetDoctorConsultationReportResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  title: zod.string(),
+  reportType: zod.string(),
+  fileUrl: zod.string().nullish(),
+  fileType: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  analysisResult: zod
+    .object({
+      summary: zod.string(),
+      riskLevel: zod.enum(["low", "moderate", "high"]),
+      findings: zod.array(zod.string()),
+      recommendations: zod.array(zod.string()),
+      disclaimer: zod.string(),
+    })
+    .nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Get the pharmacy profile linked to the logged-in pharmacy user
+ */
+export const GetPharmacyProfileResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  address: zod.string(),
+  phone: zod.string().nullish(),
+  openHours: zod.string().nullish(),
+  isOpen24h: zod.boolean(),
+  isActive: zod.boolean(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
+/**
+ * @summary Update editable fields of the linked pharmacy profile
+ */
+export const UpdatePharmacyProfileBody = zod.object({
+  address: zod.string().optional(),
+  phone: zod.string().nullish(),
+  openHours: zod.string().nullish(),
+  isOpen24h: zod.boolean().optional(),
+});
+
+export const UpdatePharmacyProfileResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  address: zod.string(),
+  phone: zod.string().nullish(),
+  openHours: zod.string().nullish(),
+  isOpen24h: zod.boolean(),
+  isActive: zod.boolean(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
+/**
+ * Patients may revoke report access before the consultation is completed.
+ * @summary Revoke a previously shared report for a consultation (patient)
+ */
+export const RevokeConsultationReportParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const RevokeConsultationReportResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  doctorId: zod.number(),
+  scheduledAt: zod.coerce.date(),
+  durationMinutes: zod.number(),
+  reason: zod.string(),
+  status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
+  meetingLink: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  doctor: zod
+    .object({
+      id: zod.number(),
+      userId: zod.number().nullish(),
+      name: zod.string(),
+      specialty: zod.string(),
+      bio: zod.string(),
+      photoUrl: zod.string().nullish(),
+      yearsExperience: zod.number(),
+      consultationFee: zod.number(),
+      languages: zod.array(zod.string()),
+      availableDays: zod.array(zod.string()),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+  patientName: zod.string().nullish(),
+  patientEmail: zod.string().nullish(),
+  sharedReportId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Id of the report the patient shared for this consultation, if any.",
+    ),
+  hasSharedReport: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Whether an active consent-based report share exists for this consultation.",
+    ),
+});

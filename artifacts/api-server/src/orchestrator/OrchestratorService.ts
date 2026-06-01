@@ -4,7 +4,17 @@ import {
   remindersTable,
   consultationsTable,
   doctorsTable,
+  pharmaciesTable,
+  usersTable,
+  consultationReportAccessTable,
 } from "@workspace/db";
+import { eq, and, desc } from "drizzle-orm";
+import { ConsentAgent } from "../agents/consent/ConsentAgent.js";
+import {
+  ProviderAgent,
+  type DoctorFields,
+  type PharmacyFields,
+} from "../agents/provider/ProviderAgent.js";
 import { IntakeAgent } from "../agents/intake/IntakeAgent.js";
 import { ReportReviewAgent } from "../agents/report-review/ReportReviewAgent.js";
 import { TriageAgent, type TriageDecision } from "../agents/triage/TriageAgent.js";
@@ -65,12 +75,15 @@ export type ConsultationBookingInput = {
   scheduledAt: string | Date;
   durationMinutes?: number | null;
   reason: string;
+  reportId?: number | null;
+  shareReportConsent?: boolean;
 };
 
 export type ConsultationBookingOutput = {
   ok: true;
   consultation: typeof consultationsTable.$inferSelect;
   doctor: typeof doctorsTable.$inferSelect;
+  sharedReportId: number | null;
 };
 
 /**
@@ -210,6 +223,17 @@ export class OrchestratorService {
     });
     if (!booking.ok) return booking;
 
+    let sharedReportId: number | null = null;
+    if (input.reportId !== undefined && input.reportId !== null) {
+      const consent = await ConsentAgent.run({
+        patientUserId: input.userId,
+        reportId: input.reportId,
+        shareReportConsent: input.shareReportConsent ?? false,
+      });
+      if (!consent.ok) return consent;
+      sharedReportId = consent.normalized.reportId;
+    }
+
     const [consultation] = await db
       .insert(consultationsTable)
       .values({
@@ -226,6 +250,386 @@ export class OrchestratorService {
       return { ok: false, reason: "Failed to persist consultation", status: 500 };
     }
 
-    return { ok: true, consultation, doctor: booking.doctor };
+    if (sharedReportId !== null) {
+      await db.insert(consultationReportAccessTable).values({
+        consultationId: consultation.id,
+        reportId: sharedReportId,
+        patientUserId: input.userId,
+        doctorId: booking.normalized.doctorId,
+        consentGiven: true,
+        consentGivenAt: new Date(),
+      });
+    }
+
+    return { ok: true, consultation, doctor: booking.doctor, sharedReportId };
   }
+
+  /**
+   * Patient revokes a previously shared report for a consultation. Allowed only
+   * while the consultation has not been completed.
+   */
+  static async runRevokeReportAccessWorkflow(input: {
+    userId: number;
+    consultationId: number;
+  }): Promise<
+    | { ok: true; consultation: typeof consultationsTable.$inferSelect }
+    | WorkflowError
+  > {
+    const [consultation] = await db
+      .select()
+      .from(consultationsTable)
+      .where(eq(consultationsTable.id, input.consultationId))
+      .limit(1);
+
+    if (!consultation || consultation.userId !== input.userId) {
+      return { ok: false, reason: "Consultation not found", status: 404 };
+    }
+
+    if (consultation.status === "completed") {
+      return { ok: false, reason: "Cannot revoke after a consultation is completed", status: 400 };
+    }
+
+    const result = await db
+      .update(consultationReportAccessTable)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(consultationReportAccessTable.consultationId, input.consultationId),
+          eq(consultationReportAccessTable.patientUserId, input.userId),
+        ),
+      )
+      .returning();
+
+    if (result.length === 0) {
+      return { ok: false, reason: "No shared report to revoke", status: 404 };
+    }
+
+    return { ok: true, consultation };
+  }
+
+  /**
+   * Doctor updates the status / meeting link of a consultation assigned to them.
+   */
+  static async runDoctorConsultationUpdateWorkflow(input: {
+    doctorUserId: number;
+    consultationId: number;
+    status?: string;
+    meetingLink?: string | null;
+  }): Promise<
+    | { ok: true; consultation: typeof consultationsTable.$inferSelect; doctor: typeof doctorsTable.$inferSelect }
+    | WorkflowError
+  > {
+    const doctor = await OrchestratorService.resolveDoctorForUser(input.doctorUserId);
+    if (!doctor) return { ok: false, reason: "No doctor profile linked to this account", status: 403 };
+
+    const [consultation] = await db
+      .select()
+      .from(consultationsTable)
+      .where(eq(consultationsTable.id, input.consultationId))
+      .limit(1);
+
+    if (!consultation || consultation.doctorId !== doctor.id) {
+      return { ok: false, reason: "Consultation not found", status: 404 };
+    }
+
+    const updates: Partial<typeof consultationsTable.$inferInsert> = {};
+    if (input.status !== undefined) {
+      updates.status = input.status as typeof consultationsTable.$inferInsert["status"];
+    }
+    if (input.meetingLink !== undefined) {
+      if (input.meetingLink === null || input.meetingLink === "") {
+        updates.meetingLink = null;
+      } else {
+        try {
+          const url = new URL(input.meetingLink);
+          if (url.protocol !== "https:") {
+            return { ok: false, reason: "Meeting link must use https://", status: 400 };
+          }
+          updates.meetingLink = url.toString();
+        } catch {
+          return { ok: false, reason: "Meeting link must be a valid URL", status: 400 };
+        }
+      }
+    }
+
+    const [updated] = await db
+      .update(consultationsTable)
+      .set(updates)
+      .where(eq(consultationsTable.id, input.consultationId))
+      .returning();
+
+    if (!updated) return { ok: false, reason: "Failed to update consultation", status: 500 };
+
+    return { ok: true, consultation: updated, doctor };
+  }
+
+  /**
+   * Doctor views the report a patient shared for a consultation, gated on an
+   * active (consented, not revoked) access record for an upcoming consultation.
+   */
+  static async runDoctorReportViewWorkflow(input: {
+    doctorUserId: number;
+    consultationId: number;
+  }): Promise<
+    | { ok: true; report: typeof reportsTable.$inferSelect }
+    | WorkflowError
+  > {
+    const doctor = await OrchestratorService.resolveDoctorForUser(input.doctorUserId);
+    if (!doctor) return { ok: false, reason: "No doctor profile linked to this account", status: 403 };
+
+    const [consultation] = await db
+      .select()
+      .from(consultationsTable)
+      .where(eq(consultationsTable.id, input.consultationId))
+      .limit(1);
+
+    if (!consultation || consultation.doctorId !== doctor.id) {
+      return { ok: false, reason: "Consultation not found", status: 404 };
+    }
+
+    const [access] = await db
+      .select()
+      .from(consultationReportAccessTable)
+      .where(eq(consultationReportAccessTable.consultationId, input.consultationId))
+      .orderBy(desc(consultationReportAccessTable.createdAt))
+      .limit(1);
+
+    if (!access || !accessIsActive(access, consultation.status)) {
+      return { ok: false, reason: "No active consent to view this report", status: 403 };
+    }
+
+    // Defense-in-depth: the access row must be consistent with the consultation
+    // it belongs to (guards against data drift creating cross-party access).
+    if (
+      access.doctorId !== consultation.doctorId ||
+      access.patientUserId !== consultation.userId
+    ) {
+      return { ok: false, reason: "No active consent to view this report", status: 403 };
+    }
+
+    const [report] = await db
+      .select()
+      .from(reportsTable)
+      .where(eq(reportsTable.id, access.reportId))
+      .limit(1);
+
+    if (!report) return { ok: false, reason: "Report not found", status: 404 };
+
+    // The shared report must belong to the consultation's patient.
+    if (report.userId !== consultation.userId) {
+      return { ok: false, reason: "No active consent to view this report", status: 403 };
+    }
+
+    return { ok: true, report };
+  }
+
+  /**
+   * Admin changes a user's role.
+   */
+  static async runUserRoleChangeWorkflow(input: {
+    userId: number;
+    role: string;
+  }): Promise<
+    | { ok: true; user: typeof usersTable.$inferSelect }
+    | WorkflowError
+  > {
+    const [user] = await db
+      .update(usersTable)
+      .set({ role: input.role as typeof usersTable.$inferInsert["role"] })
+      .where(eq(usersTable.id, input.userId))
+      .returning();
+
+    if (!user) return { ok: false, reason: "User not found", status: 404 };
+    return { ok: true, user };
+  }
+
+  /**
+   * Admin creates or updates a doctor record (optionally assigning a login user).
+   */
+  static async runDoctorUpsertWorkflow(input: {
+    mode: "create" | "update";
+    doctorId?: number;
+    fields: DoctorFields;
+  }): Promise<
+    | { ok: true; doctor: typeof doctorsTable.$inferSelect }
+    | WorkflowError
+  > {
+    const validated = await ProviderAgent.run({
+      kind: "doctor",
+      mode: input.mode,
+      fields: input.fields,
+    });
+    if (!validated.ok) return validated;
+    const fields = validated.normalized as DoctorFields;
+
+    if (input.mode === "create") {
+      const [doctor] = await db
+        .insert(doctorsTable)
+        .values({
+          name: fields.name!,
+          specialty: fields.specialty!,
+          bio: fields.bio!,
+          photoUrl: fields.photoUrl ?? null,
+          yearsExperience: fields.yearsExperience ?? 0,
+          consultationFee: fields.consultationFee ?? 0,
+          languages: fields.languages ?? [],
+          availableDays: fields.availableDays ?? [],
+          userId: fields.userId ?? null,
+          isActive: fields.isActive ?? true,
+        })
+        .returning();
+      if (!doctor) return { ok: false, reason: "Failed to create doctor", status: 500 };
+      return { ok: true, doctor };
+    }
+
+    const updates: Partial<typeof doctorsTable.$inferInsert> = {};
+    if (fields.name !== undefined) updates.name = fields.name;
+    if (fields.specialty !== undefined) updates.specialty = fields.specialty;
+    if (fields.bio !== undefined) updates.bio = fields.bio;
+    if (fields.photoUrl !== undefined) updates.photoUrl = fields.photoUrl;
+    if (fields.yearsExperience !== undefined) updates.yearsExperience = fields.yearsExperience;
+    if (fields.consultationFee !== undefined) updates.consultationFee = fields.consultationFee;
+    if (fields.languages !== undefined) updates.languages = fields.languages;
+    if (fields.availableDays !== undefined) updates.availableDays = fields.availableDays;
+    if (fields.userId !== undefined) updates.userId = fields.userId;
+    if (fields.isActive !== undefined) updates.isActive = fields.isActive;
+
+    const [doctor] = await db
+      .update(doctorsTable)
+      .set(updates)
+      .where(eq(doctorsTable.id, input.doctorId!))
+      .returning();
+
+    if (!doctor) return { ok: false, reason: "Doctor not found", status: 404 };
+    return { ok: true, doctor };
+  }
+
+  /**
+   * Admin creates or updates a pharmacy record (optionally assigning a login user).
+   */
+  static async runPharmacyUpsertWorkflow(input: {
+    mode: "create" | "update";
+    pharmacyId?: number;
+    fields: PharmacyFields;
+  }): Promise<
+    | { ok: true; pharmacy: typeof pharmaciesTable.$inferSelect }
+    | WorkflowError
+  > {
+    const validated = await ProviderAgent.run({
+      kind: "pharmacy",
+      mode: input.mode,
+      fields: input.fields,
+    });
+    if (!validated.ok) return validated;
+    const fields = validated.normalized as PharmacyFields;
+
+    if (input.mode === "create") {
+      const [pharmacy] = await db
+        .insert(pharmaciesTable)
+        .values({
+          name: fields.name!,
+          city: fields.city!,
+          state: fields.state!,
+          address: fields.address!,
+          phone: fields.phone ?? null,
+          openHours: fields.openHours ?? null,
+          isOpen24h: fields.isOpen24h ?? false,
+          userId: fields.userId ?? null,
+          isActive: fields.isActive ?? true,
+        })
+        .returning();
+      if (!pharmacy) return { ok: false, reason: "Failed to create pharmacy", status: 500 };
+      return { ok: true, pharmacy };
+    }
+
+    const updates: Partial<typeof pharmaciesTable.$inferInsert> = {};
+    if (fields.name !== undefined) updates.name = fields.name;
+    if (fields.city !== undefined) updates.city = fields.city;
+    if (fields.state !== undefined) updates.state = fields.state;
+    if (fields.address !== undefined) updates.address = fields.address;
+    if (fields.phone !== undefined) updates.phone = fields.phone;
+    if (fields.openHours !== undefined) updates.openHours = fields.openHours;
+    if (fields.isOpen24h !== undefined) updates.isOpen24h = fields.isOpen24h;
+    if (fields.userId !== undefined) updates.userId = fields.userId;
+    if (fields.isActive !== undefined) updates.isActive = fields.isActive;
+
+    const [pharmacy] = await db
+      .update(pharmaciesTable)
+      .set(updates)
+      .where(eq(pharmaciesTable.id, input.pharmacyId!))
+      .returning();
+
+    if (!pharmacy) return { ok: false, reason: "Pharmacy not found", status: 404 };
+    return { ok: true, pharmacy };
+  }
+
+  /**
+   * Pharmacy user updates the editable fields of their own linked pharmacy.
+   */
+  static async runPharmacyProfileUpdateWorkflow(input: {
+    pharmacyUserId: number;
+    fields: PharmacyFields;
+  }): Promise<
+    | { ok: true; pharmacy: typeof pharmaciesTable.$inferSelect }
+    | WorkflowError
+  > {
+    const [existing] = await db
+      .select()
+      .from(pharmaciesTable)
+      .where(eq(pharmaciesTable.userId, input.pharmacyUserId))
+      .limit(1);
+
+    if (!existing) {
+      return { ok: false, reason: "No pharmacy linked to this account", status: 404 };
+    }
+
+    const validated = await ProviderAgent.run({
+      kind: "pharmacy",
+      mode: "update",
+      fields: input.fields,
+    });
+    if (!validated.ok) return validated;
+    const fields = validated.normalized as PharmacyFields;
+
+    const updates: Partial<typeof pharmaciesTable.$inferInsert> = {};
+    if (fields.address !== undefined) updates.address = fields.address;
+    if (fields.phone !== undefined) updates.phone = fields.phone;
+    if (fields.openHours !== undefined) updates.openHours = fields.openHours;
+    if (fields.isOpen24h !== undefined) updates.isOpen24h = fields.isOpen24h;
+
+    const [pharmacy] = await db
+      .update(pharmaciesTable)
+      .set(updates)
+      .where(eq(pharmaciesTable.id, existing.id))
+      .returning();
+
+    if (!pharmacy) return { ok: false, reason: "Failed to update pharmacy", status: 500 };
+    return { ok: true, pharmacy };
+  }
+
+  private static async resolveDoctorForUser(
+    userId: number,
+  ): Promise<typeof doctorsTable.$inferSelect | null> {
+    const [doctor] = await db
+      .select()
+      .from(doctorsTable)
+      .where(eq(doctorsTable.userId, userId))
+      .limit(1);
+    return doctor ?? null;
+  }
+}
+
+/**
+ * An access record grants the doctor visibility while consent is given, it has
+ * not been revoked, and the consultation has not ended.
+ */
+export function accessIsActive(
+  access: typeof consultationReportAccessTable.$inferSelect,
+  consultationStatus: string,
+): boolean {
+  return (
+    access.consentGiven &&
+    access.revokedAt === null &&
+    (consultationStatus === "pending" || consultationStatus === "confirmed")
+  );
 }

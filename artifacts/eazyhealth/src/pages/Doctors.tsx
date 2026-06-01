@@ -8,6 +8,8 @@ import {
   getGetDoctorsQueryKey,
   useCreateConsultation,
   getGetConsultationsQueryKey,
+  useGetReports,
+  getGetReportsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Stethoscope,
   Languages,
@@ -252,6 +255,12 @@ function BookingDialog({
   const { toast } = useToast();
   const createMutation = useCreateConsultation();
   const [success, setSuccess] = useState(false);
+  const [reportId, setReportId] = useState<string>("none");
+  const [shareConsent, setShareConsent] = useState(false);
+
+  const { data: reports } = useGetReports({
+    query: { queryKey: getGetReportsQueryKey(), enabled: !!doctor },
+  });
 
   const tomorrow = useMemo(() => {
     const d = new Date();
@@ -278,6 +287,8 @@ function BookingDialog({
 
   const handleClose = () => {
     setSuccess(false);
+    setReportId("none");
+    setShareConsent(false);
     reset();
     onClose();
   };
@@ -285,6 +296,7 @@ function BookingDialog({
   const onSubmit = (values: BookingFormValues) => {
     if (!doctor) return;
     const scheduledAt = new Date(`${values.date}T${values.time}:00`);
+    const sharingReport = reportId !== "none" && shareConsent;
 
     createMutation.mutate(
       {
@@ -293,6 +305,9 @@ function BookingDialog({
           scheduledAt: scheduledAt.toISOString(),
           durationMinutes: parseInt(values.durationMinutes, 10),
           reason: values.reason,
+          ...(sharingReport
+            ? { reportId: parseInt(reportId, 10), shareReportConsent: true }
+            : {}),
         },
       },
       {
@@ -382,6 +397,38 @@ function BookingDialog({
                 />
                 {errors.reason && (
                   <p className="text-xs text-destructive">{errors.reason.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-2 border-t pt-4">
+                <Label htmlFor="report">Share a report with this doctor (optional)</Label>
+                <Select value={reportId} onValueChange={setReportId}>
+                  <SelectTrigger id="report" data-testid="select-share-report">
+                    <SelectValue placeholder="Don't share a report" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Don't share a report</SelectItem>
+                    {(reports ?? []).map((r) => (
+                      <SelectItem key={r.id} value={String(r.id)}>
+                        {r.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {reportId !== "none" && (
+                  <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
+                    <Checkbox
+                      id="shareConsent"
+                      checked={shareConsent}
+                      onCheckedChange={(v) => setShareConsent(v === true)}
+                      className="mt-0.5"
+                      data-testid="checkbox-share-consent"
+                    />
+                    <Label htmlFor="shareConsent" className="text-xs font-normal leading-snug">
+                      I consent to share this report with {doctor.name} for this consultation only.
+                      I can revoke access at any time from my consultations.
+                    </Label>
+                  </div>
                 )}
               </div>
 
