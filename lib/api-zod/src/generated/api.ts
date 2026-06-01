@@ -937,6 +937,51 @@ export const GetDoctorConsultationReportResponse = zod.object({
 });
 
 /**
+ * @summary List notifications for the logged-in doctor
+ */
+export const GetDoctorNotificationsResponse = zod.object({
+  notifications: zod.array(
+    zod.object({
+      id: zod.number(),
+      type: zod.enum(["consultation_booked", "report_shared"]),
+      message: zod.string(),
+      isRead: zod.boolean(),
+      consultationId: zod.number().nullish(),
+      reportId: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  unreadCount: zod.number(),
+});
+
+/**
+ * @summary Mark the doctor's notifications as read (all, or a specific set)
+ */
+export const MarkDoctorNotificationsReadBody = zod.object({
+  ids: zod
+    .array(zod.number())
+    .nullish()
+    .describe(
+      "Specific notification ids to mark read. Omit to mark all as read.",
+    ),
+});
+
+export const MarkDoctorNotificationsReadResponse = zod.object({
+  notifications: zod.array(
+    zod.object({
+      id: zod.number(),
+      type: zod.enum(["consultation_booked", "report_shared"]),
+      message: zod.string(),
+      isRead: zod.boolean(),
+      consultationId: zod.number().nullish(),
+      reportId: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  unreadCount: zod.number(),
+});
+
+/**
  * @summary Get the pharmacy profile linked to the logged-in pharmacy user
  */
 export const GetPharmacyProfileResponse = zod.object({

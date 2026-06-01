@@ -7,8 +7,9 @@ import {
   pharmaciesTable,
   usersTable,
   consultationReportAccessTable,
+  notificationsTable,
 } from "@workspace/db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import { ConsentAgent } from "../agents/consent/ConsentAgent.js";
 import {
   ProviderAgent,
@@ -29,6 +30,10 @@ import {
   EscalationAgent,
   type EscalationDecision,
 } from "../agents/escalation/EscalationAgent.js";
+import {
+  NotificationAgent,
+  type NotificationType,
+} from "../agents/notification/NotificationAgent.js";
 import { logger } from "../lib/logger.js";
 
 export type WorkflowError = { ok: false; reason: string; status: number };
@@ -259,6 +264,35 @@ export class OrchestratorService {
         consentGiven: true,
         consentGivenAt: new Date(),
       });
+    }
+
+    // Notify the provider (only doctors with a linked login account can sign in
+    // to the dashboard, so notifications are keyed to that user).
+    const doctorUserId = booking.doctor.userId;
+    if (doctorUserId !== null) {
+      const [patient] = await db
+        .select({ name: usersTable.name })
+        .from(usersTable)
+        .where(eq(usersTable.id, input.userId))
+        .limit(1);
+      const patientName = patient?.name ?? null;
+
+      await OrchestratorService.createNotification({
+        recipientUserId: doctorUserId,
+        type: "consultation_booked",
+        consultationId: consultation.id,
+        patientName,
+      });
+
+      if (sharedReportId !== null) {
+        await OrchestratorService.createNotification({
+          recipientUserId: doctorUserId,
+          type: "report_shared",
+          consultationId: consultation.id,
+          reportId: sharedReportId,
+          patientName,
+        });
+      }
     }
 
     return { ok: true, consultation, doctor: booking.doctor, sharedReportId };
@@ -605,6 +639,88 @@ export class OrchestratorService {
 
     if (!pharmacy) return { ok: false, reason: "Failed to update pharmacy", status: 500 };
     return { ok: true, pharmacy };
+  }
+
+  /**
+   * Lists the notifications for a provider (by their login user), newest first,
+   * along with the unread count.
+   */
+  static async runProviderNotificationsWorkflow(input: {
+    userId: number;
+  }): Promise<
+    | {
+        ok: true;
+        notifications: (typeof notificationsTable.$inferSelect)[];
+        unreadCount: number;
+      }
+    | WorkflowError
+  > {
+    const notifications = await db
+      .select()
+      .from(notificationsTable)
+      .where(eq(notificationsTable.recipientUserId, input.userId))
+      .orderBy(desc(notificationsTable.createdAt));
+
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
+    return { ok: true, notifications, unreadCount };
+  }
+
+  /**
+   * Marks a provider's notifications as read. When `ids` is omitted, all of the
+   * provider's notifications are marked read. Only the recipient's own rows are
+   * ever touched.
+   */
+  static async runMarkNotificationsReadWorkflow(input: {
+    userId: number;
+    ids?: number[] | null;
+  }): Promise<
+    | {
+        ok: true;
+        notifications: (typeof notificationsTable.$inferSelect)[];
+        unreadCount: number;
+      }
+    | WorkflowError
+  > {
+    const conditions = [eq(notificationsTable.recipientUserId, input.userId)];
+    if (input.ids && input.ids.length > 0) {
+      conditions.push(inArray(notificationsTable.id, input.ids));
+    }
+
+    await db
+      .update(notificationsTable)
+      .set({ isRead: true })
+      .where(and(...conditions));
+
+    return OrchestratorService.runProviderNotificationsWorkflow({ userId: input.userId });
+  }
+
+  /**
+   * Validates and persists a single provider notification via NotificationAgent.
+   * Failures are logged but never block the originating workflow.
+   */
+  private static async createNotification(input: {
+    recipientUserId: number;
+    type: NotificationType;
+    consultationId?: number | null;
+    reportId?: number | null;
+    patientName?: string | null;
+  }): Promise<void> {
+    const validated = await NotificationAgent.run(input);
+    if (!validated.ok) {
+      logger.warn(
+        { recipientUserId: input.recipientUserId, type: input.type, reason: validated.reason },
+        "orchestrator:notification skipped",
+      );
+      return;
+    }
+
+    await db.insert(notificationsTable).values({
+      recipientUserId: validated.normalized.recipientUserId,
+      type: validated.normalized.type,
+      consultationId: validated.normalized.consultationId,
+      reportId: validated.normalized.reportId,
+      message: validated.normalized.message,
+    });
   }
 
   private static async resolveDoctorForUser(

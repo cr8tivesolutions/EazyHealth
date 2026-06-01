@@ -346,6 +346,34 @@ export interface UpdateDoctorConsultationBody {
   meetingLink?: string | null;
 }
 
+export type NotificationType =
+  (typeof NotificationType)[keyof typeof NotificationType];
+
+export const NotificationType = {
+  consultation_booked: "consultation_booked",
+  report_shared: "report_shared",
+} as const;
+
+export interface Notification {
+  id: number;
+  type: NotificationType;
+  message: string;
+  isRead: boolean;
+  consultationId?: number | null;
+  reportId?: number | null;
+  createdAt: string;
+}
+
+export interface NotificationList {
+  notifications: Notification[];
+  unreadCount: number;
+}
+
+export interface MarkDoctorNotificationsReadBody {
+  /** Specific notification ids to mark read. Omit to mark all as read. */
+  ids?: number[] | null;
+}
+
 export type GetPharmaciesParams = {
   city?: string;
   search?: string;
