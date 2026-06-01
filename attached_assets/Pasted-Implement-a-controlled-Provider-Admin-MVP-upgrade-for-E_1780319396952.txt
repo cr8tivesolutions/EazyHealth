@@ -1,0 +1,182 @@
+Implement a controlled Provider & Admin MVP upgrade for EazyHealth.
+
+IMPORTANT:
+
+* Preserve all existing functionality.
+* Do not redesign UI.
+* Do not remove or refactor working patient flows.
+* Make the smallest safe changes possible.
+* Reuse existing components, APIs, schemas and patterns.
+* Follow current Drizzle, Express, React and role-based architecture.
+
+CURRENT FEATURES MUST CONTINUE WORKING:
+
+* Registration
+* Login
+* Report Upload
+* Reminders
+* Pharmacy Search
+* Consultation Booking
+* Admin Dashboard
+
+GOAL:
+Enable operational use by Admins, Doctors and Pharmacies.
+
+ROLE MODEL
+
+Support roles:
+
+* patient
+* admin
+* doctor
+* pharmacy
+
+Requirements:
+
+* Include user.role in auth/session responses.
+* Role-based navigation:
+
+  * patient → patient dashboard
+  * admin → admin dashboard
+  * doctor → doctor dashboard
+  * pharmacy → pharmacy dashboard
+
+DATABASE
+
+Only if missing:
+
+* add user_id to doctors
+* add user_id to pharmacies
+
+Link provider records to login users.
+
+Do not delete existing data.
+
+ADMIN DASHBOARD
+
+Upgrade from read-only to basic management.
+
+Admin can:
+
+Users
+
+* view users
+* change user role
+
+Doctors
+
+* list
+* add
+* edit
+* activate/deactivate
+* assign doctor user
+
+Pharmacies
+
+* list
+* add
+* edit
+* activate/deactivate if schema supports
+* assign pharmacy user
+
+Consultations
+
+* list
+* update status
+* add/edit meeting_link
+
+Use simple tables and modal forms.
+
+DOCTOR DASHBOARD
+
+Doctors can:
+
+* view assigned consultations only
+* view patient name/email
+* view consultation request details
+* view shared report if consent exists
+* update status:
+
+  * requested
+  * confirmed
+  * completed
+  * cancelled
+* add/update meeting_link
+
+Do not expose unrelated patient data.
+
+PHARMACY DASHBOARD
+
+Pharmacy users can:
+
+* view pharmacy profile
+* edit address
+* edit phone
+* edit open_hours
+* edit is_open_24h
+
+If referral workflow does not exist:
+show:
+"Referral workflow coming soon"
+
+PATIENT CONSENT & REPORT SHARING
+
+Implement simple consultation-based consent.
+
+When booking consultation:
+
+* patient may optionally select one uploaded report
+* show consent checkbox:
+
+"I agree to share this report with the doctor for this consultation only."
+
+Requirements:
+
+* no report sharing without consent
+* doctor sees only reports linked to assigned consultations
+* doctor cannot browse all reports
+* patient can revoke access before consultation completion
+* access becomes inactive when consultation is completed or cancelled
+
+Create consultation_report_access table only if required.
+
+Suggested fields:
+
+* consultation_id
+* report_id
+* patient_user_id
+* doctor_id
+* consent_given
+* consent_given_at
+* access_expires_at
+* revoked_at
+
+SECURITY
+
+Protect routes:
+
+* admin only → admin dashboard
+* doctor only → doctor dashboard
+* pharmacy only → pharmacy dashboard
+* patients must not see admin/provider controls
+
+DO NOT BUILD YET
+
+* stock management
+* prescriptions
+* delivery
+* payment settlement
+* WhatsApp integration
+* Zoom integration
+* Google Meet integration
+* EMR/medical records system
+
+DELIVERABLES
+
+After implementation provide:
+
+1. files changed
+2. schema changes
+3. migration/drizzle command required
+4. test plan
+5. confirmation that existing patient flows still work
