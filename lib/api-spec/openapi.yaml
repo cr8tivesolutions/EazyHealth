@@ -484,6 +484,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/Consultation"
 
+  /consultations/notifications:
+    get:
+      operationId: getPatientNotifications
+      tags: [consultations]
+      summary: List notifications for the logged-in patient
+      responses:
+        "200":
+          description: Patient notifications with unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+
+  /consultations/notifications/read:
+    post:
+      operationId: markPatientNotificationsRead
+      tags: [consultations]
+      summary: Mark the patient's notifications as read (all, or a specific set)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkPatientNotificationsReadBody"
+      responses:
+        "200":
+          description: Updated notifications with unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /consultations/{id}:
     get:
       operationId: getConsultation
@@ -1801,7 +1839,16 @@ components:
           type: integer
         type:
           type: string
-          enum: [consultation_booked, report_shared, pharmacy_request]
+          enum:
+            [
+              consultation_booked,
+              report_shared,
+              pharmacy_request,
+              consultation_confirmed,
+              consultation_completed,
+              consultation_cancelled,
+              meeting_link_set,
+            ]
         message:
           type: string
         isRead:
@@ -1849,6 +1896,16 @@ components:
           description: Specific notification ids to mark read. Omit to mark all as read.
 
     MarkPharmacyNotificationsReadBody:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: Specific notification ids to mark read. Omit to mark all as read.
+
+    MarkPatientNotificationsReadBody:
       type: object
       properties:
         ids:

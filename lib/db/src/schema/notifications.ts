@@ -10,6 +10,10 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "consultation_booked",
   "report_shared",
   "pharmacy_request",
+  "consultation_confirmed",
+  "consultation_completed",
+  "consultation_cancelled",
+  "meeting_link_set",
 ]);
 
 export const notificationsTable = pgTable(

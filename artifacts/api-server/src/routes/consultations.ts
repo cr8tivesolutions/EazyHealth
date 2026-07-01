@@ -1,14 +1,69 @@
 import { Router } from "express";
-import { db, consultationsTable, doctorsTable, consultationReportAccessTable } from "@workspace/db";
+import {
+  db,
+  consultationsTable,
+  doctorsTable,
+  consultationReportAccessTable,
+} from "@workspace/db";
 import { eq, desc, inArray } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
-import { CreateConsultationBody } from "@workspace/api-zod";
+import { CreateConsultationBody, MarkPatientNotificationsReadBody } from "@workspace/api-zod";
 import { formatDoctor } from "./doctors.js";
 import { OrchestratorService, accessIsActive } from "../orchestrator/OrchestratorService.js";
+import type { notificationsTable } from "@workspace/db";
 
 const router = Router();
 
 router.use(requireAuth);
+
+function formatNotification(n: typeof notificationsTable.$inferSelect) {
+  return {
+    id: n.id,
+    type: n.type,
+    message: n.message,
+    isRead: n.isRead,
+    consultationId: n.consultationId,
+    reportId: n.reportId,
+    createdAt: n.createdAt,
+  };
+}
+
+router.get("/notifications", async (req, res) => {
+  const result = await OrchestratorService.runProviderNotificationsWorkflow({
+    userId: req.userId!,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json({
+    notifications: result.notifications.map(formatNotification),
+    unreadCount: result.unreadCount,
+  });
+});
+
+router.post("/notifications/read", async (req, res) => {
+  const parsed = MarkPatientNotificationsReadBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runMarkNotificationsReadWorkflow({
+    userId: req.userId!,
+    ids: parsed.data.ids,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json({
+    notifications: result.notifications.map(formatNotification),
+    unreadCount: result.unreadCount,
+  });
+});
 
 router.get("/", async (req, res) => {
   const rows = await db

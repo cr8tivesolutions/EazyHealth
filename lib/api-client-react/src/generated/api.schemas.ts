@@ -386,6 +386,10 @@ export const NotificationType = {
   consultation_booked: "consultation_booked",
   report_shared: "report_shared",
   pharmacy_request: "pharmacy_request",
+  consultation_confirmed: "consultation_confirmed",
+  consultation_completed: "consultation_completed",
+  consultation_cancelled: "consultation_cancelled",
+  meeting_link_set: "meeting_link_set",
 } as const;
 
 export interface Notification {
@@ -410,6 +414,11 @@ export interface MarkDoctorNotificationsReadBody {
 }
 
 export interface MarkPharmacyNotificationsReadBody {
+  /** Specific notification ids to mark read. Omit to mark all as read. */
+  ids?: number[] | null;
+}
+
+export interface MarkPatientNotificationsReadBody {
   /** Specific notification ids to mark read. Omit to mark all as read. */
   ids?: number[] | null;
 }

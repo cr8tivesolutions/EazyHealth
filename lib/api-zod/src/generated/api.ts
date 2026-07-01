@@ -418,6 +418,69 @@ export const CreateConsultationBody = zod.object({
 });
 
 /**
+ * @summary List notifications for the logged-in patient
+ */
+export const GetPatientNotificationsResponse = zod.object({
+  notifications: zod.array(
+    zod.object({
+      id: zod.number(),
+      type: zod.enum([
+        "consultation_booked",
+        "report_shared",
+        "pharmacy_request",
+        "consultation_confirmed",
+        "consultation_completed",
+        "consultation_cancelled",
+        "meeting_link_set",
+      ]),
+      message: zod.string(),
+      isRead: zod.boolean(),
+      consultationId: zod.number().nullish(),
+      reportId: zod.number().nullish(),
+      pharmacyRequestId: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  unreadCount: zod.number(),
+});
+
+/**
+ * @summary Mark the patient's notifications as read (all, or a specific set)
+ */
+export const MarkPatientNotificationsReadBody = zod.object({
+  ids: zod
+    .array(zod.number())
+    .nullish()
+    .describe(
+      "Specific notification ids to mark read. Omit to mark all as read.",
+    ),
+});
+
+export const MarkPatientNotificationsReadResponse = zod.object({
+  notifications: zod.array(
+    zod.object({
+      id: zod.number(),
+      type: zod.enum([
+        "consultation_booked",
+        "report_shared",
+        "pharmacy_request",
+        "consultation_confirmed",
+        "consultation_completed",
+        "consultation_cancelled",
+        "meeting_link_set",
+      ]),
+      message: zod.string(),
+      isRead: zod.boolean(),
+      consultationId: zod.number().nullish(),
+      reportId: zod.number().nullish(),
+      pharmacyRequestId: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  unreadCount: zod.number(),
+});
+
+/**
  * @summary Get a specific consultation
  */
 export const GetConsultationParams = zod.object({
@@ -1062,6 +1125,10 @@ export const GetDoctorNotificationsResponse = zod.object({
         "consultation_booked",
         "report_shared",
         "pharmacy_request",
+        "consultation_confirmed",
+        "consultation_completed",
+        "consultation_cancelled",
+        "meeting_link_set",
       ]),
       message: zod.string(),
       isRead: zod.boolean(),
@@ -1094,6 +1161,10 @@ export const MarkDoctorNotificationsReadResponse = zod.object({
         "consultation_booked",
         "report_shared",
         "pharmacy_request",
+        "consultation_confirmed",
+        "consultation_completed",
+        "consultation_cancelled",
+        "meeting_link_set",
       ]),
       message: zod.string(),
       isRead: zod.boolean(),
@@ -1160,6 +1231,10 @@ export const GetPharmacyNotificationsResponse = zod.object({
         "consultation_booked",
         "report_shared",
         "pharmacy_request",
+        "consultation_confirmed",
+        "consultation_completed",
+        "consultation_cancelled",
+        "meeting_link_set",
       ]),
       message: zod.string(),
       isRead: zod.boolean(),
@@ -1192,6 +1267,10 @@ export const MarkPharmacyNotificationsReadResponse = zod.object({
         "consultation_booked",
         "report_shared",
         "pharmacy_request",
+        "consultation_confirmed",
+        "consultation_completed",
+        "consultation_cancelled",
+        "meeting_link_set",
       ]),
       message: zod.string(),
       isRead: zod.boolean(),

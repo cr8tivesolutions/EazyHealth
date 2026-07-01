@@ -116,58 +116,19 @@ router.patch("/consultations/:id", async (req, res) => {
     return;
   }
 
-  const updates: Partial<typeof consultationsTable.$inferInsert> = {};
-  if (parsed.data.status !== undefined) {
-    updates.status = parsed.data.status as typeof consultationsTable.$inferInsert["status"];
-  }
-  if (parsed.data.meetingLink !== undefined) {
-    if (parsed.data.meetingLink === null || parsed.data.meetingLink === "") {
-      updates.meetingLink = null;
-    } else {
-      try {
-        const url = new URL(parsed.data.meetingLink);
-        if (url.protocol !== "https:") {
-          res.status(400).json({ error: "Meeting link must use https://" });
-          return;
-        }
-        updates.meetingLink = url.toString();
-      } catch {
-        res.status(400).json({ error: "Meeting link must be a valid URL" });
-        return;
-      }
-    }
-  }
-  if (parsed.data.adminNotes !== undefined) updates.adminNotes = parsed.data.adminNotes;
+  const result = await OrchestratorService.runAdminConsultationUpdateWorkflow({
+    consultationId: id,
+    status: parsed.data.status,
+    meetingLink: parsed.data.meetingLink,
+    adminNotes: parsed.data.adminNotes,
+  });
 
-  const [updated] = await db
-    .update(consultationsTable)
-    .set(updates)
-    .where(eq(consultationsTable.id, id))
-    .returning();
-
-  if (!updated) {
-    res.status(404).json({ error: "Consultation not found" });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
     return;
   }
 
-  const [doctor] = await db
-    .select()
-    .from(doctorsTable)
-    .where(eq(doctorsTable.id, updated.doctorId))
-    .limit(1);
-  const [patient] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.id, updated.userId))
-    .limit(1);
-
-  res.json(
-    formatConsultation(
-      updated,
-      doctor ?? null,
-      patient ? { name: patient.name, email: patient.email } : null,
-    ),
-  );
+  res.json(formatConsultation(result.consultation, result.doctor, result.patient));
 });
 
 router.get("/reports", async (_req, res) => {

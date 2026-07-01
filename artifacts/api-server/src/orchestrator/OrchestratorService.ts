@@ -425,7 +425,135 @@ export class OrchestratorService {
 
     if (!updated) return { ok: false, reason: "Failed to update consultation", status: 500 };
 
+    await OrchestratorService.notifyPatientOfConsultationChange(consultation, updated, doctor.name);
+
     return { ok: true, consultation: updated, doctor };
+  }
+
+  /**
+   * Admin updates the status, meeting link, and/or admin notes of any
+   * consultation. Mirrors the doctor update workflow and notifies the patient of
+   * status / meeting-link changes.
+   */
+  static async runAdminConsultationUpdateWorkflow(input: {
+    consultationId: number;
+    status?: string;
+    meetingLink?: string | null;
+    adminNotes?: string | null;
+  }): Promise<
+    | {
+        ok: true;
+        consultation: typeof consultationsTable.$inferSelect;
+        doctor: typeof doctorsTable.$inferSelect | null;
+        patient: { name: string; email: string } | null;
+      }
+    | WorkflowError
+  > {
+    const [consultation] = await db
+      .select()
+      .from(consultationsTable)
+      .where(eq(consultationsTable.id, input.consultationId))
+      .limit(1);
+
+    if (!consultation) {
+      return { ok: false, reason: "Consultation not found", status: 404 };
+    }
+
+    const updates: Partial<typeof consultationsTable.$inferInsert> = {};
+    if (input.status !== undefined) {
+      updates.status = input.status as typeof consultationsTable.$inferInsert["status"];
+    }
+    if (input.meetingLink !== undefined) {
+      if (input.meetingLink === null || input.meetingLink === "") {
+        updates.meetingLink = null;
+      } else {
+        try {
+          const url = new URL(input.meetingLink);
+          if (url.protocol !== "https:") {
+            return { ok: false, reason: "Meeting link must use https://", status: 400 };
+          }
+          updates.meetingLink = url.toString();
+        } catch {
+          return { ok: false, reason: "Meeting link must be a valid URL", status: 400 };
+        }
+      }
+    }
+    if (input.adminNotes !== undefined) updates.adminNotes = input.adminNotes;
+
+    const [updated] = await db
+      .update(consultationsTable)
+      .set(updates)
+      .where(eq(consultationsTable.id, input.consultationId))
+      .returning();
+
+    if (!updated) return { ok: false, reason: "Failed to update consultation", status: 500 };
+
+    const [doctor] = await db
+      .select()
+      .from(doctorsTable)
+      .where(eq(doctorsTable.id, updated.doctorId))
+      .limit(1);
+    const [patient] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, updated.userId))
+      .limit(1);
+
+    await OrchestratorService.notifyPatientOfConsultationChange(
+      consultation,
+      updated,
+      doctor?.name ?? null,
+    );
+
+    return {
+      ok: true,
+      consultation: updated,
+      doctor: doctor ?? null,
+      patient: patient ? { name: patient.name, email: patient.email } : null,
+    };
+  }
+
+  /**
+   * Emits patient-facing notifications when a consultation's status or meeting
+   * link actually changes. Only real transitions produce a notification, so
+   * re-saving the same values is silent. Never throws — notification failures
+   * must not block the update itself.
+   */
+  private static async notifyPatientOfConsultationChange(
+    before: typeof consultationsTable.$inferSelect,
+    after: typeof consultationsTable.$inferSelect,
+    doctorName: string | null,
+  ): Promise<void> {
+    const statusChanged = before.status !== after.status;
+    if (statusChanged) {
+      const statusType: Partial<Record<string, NotificationType>> = {
+        confirmed: "consultation_confirmed",
+        completed: "consultation_completed",
+        cancelled: "consultation_cancelled",
+      };
+      const type = statusType[after.status];
+      if (type) {
+        await OrchestratorService.createNotification({
+          recipientUserId: after.userId,
+          type,
+          consultationId: after.id,
+          doctorName,
+        });
+      }
+    }
+
+    const linkAdded =
+      after.meetingLink !== null &&
+      after.meetingLink !== "" &&
+      after.meetingLink !== before.meetingLink;
+    if (linkAdded) {
+      await OrchestratorService.createNotification({
+        recipientUserId: after.userId,
+        type: "meeting_link_set",
+        consultationId: after.id,
+        doctorName,
+      });
+    }
   }
 
   /**
@@ -1001,6 +1129,7 @@ export class OrchestratorService {
     pharmacyRequestId?: number | null;
     patientName?: string | null;
     medicationName?: string | null;
+    doctorName?: string | null;
   }): Promise<void> {
     const validated = await NotificationAgent.run(input);
     if (!validated.ok) {

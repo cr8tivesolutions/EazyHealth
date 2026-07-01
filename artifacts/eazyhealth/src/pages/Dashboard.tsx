@@ -6,8 +6,12 @@ import {
   getGetRemindersQueryKey,
   useGetConsultations,
   getGetConsultationsQueryKey,
+  useGetPatientNotifications,
+  getGetPatientNotificationsQueryKey,
+  useMarkPatientNotificationsRead,
 } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
+import { NotificationsBell } from "@/components/NotificationsBell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FileText, MapPin, Pill, Activity, Calendar, FileUp, Video, Stethoscope } from "lucide-react";
@@ -25,6 +29,13 @@ export default function Dashboard() {
   const { data: consultations } = useGetConsultations({
     query: { queryKey: getGetConsultationsQueryKey() }
   });
+  const { data: notifications, isLoading: isLoadingNotifications } = useGetPatientNotifications({
+    query: {
+      queryKey: getGetPatientNotificationsQueryKey(),
+      refetchInterval: 30000,
+    },
+  });
+  const markNotificationsRead = useMarkPatientNotificationsRead();
 
   const recentReports = reports?.slice(0, 3) || [];
   const activeReminders = reminders?.filter(r => r.isActive).slice(0, 3) || [];
@@ -35,11 +46,19 @@ export default function Dashboard() {
 
   return (
     <div className="container mx-auto p-4 py-8 max-w-5xl">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground">
-          Hello, {user?.name.split(" ")[0]} <span className="inline-block animate-bounce">👋</span>
-        </h1>
-        <p className="text-muted-foreground mt-1">Here is an overview of your health.</p>
+      <div className="mb-8 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">
+            Hello, {user?.name.split(" ")[0]} <span className="inline-block animate-bounce">👋</span>
+          </h1>
+          <p className="text-muted-foreground mt-1">Here is an overview of your health.</p>
+        </div>
+        <NotificationsBell
+          data={notifications}
+          isLoading={isLoadingNotifications}
+          queryKey={getGetPatientNotificationsQueryKey()}
+          markRead={markNotificationsRead}
+        />
       </div>
 
       {/* Quick Actions */}

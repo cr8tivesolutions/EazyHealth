@@ -34,6 +34,7 @@ import type {
   HealthStatus,
   LoginBody,
   MarkDoctorNotificationsReadBody,
+  MarkPatientNotificationsReadBody,
   MarkPharmacyNotificationsReadBody,
   MessageResponse,
   NotificationList,
@@ -1810,6 +1811,170 @@ export const useCreateConsultation = <
   TContext
 > => {
   return useMutation(getCreateConsultationMutationOptions(options));
+};
+
+/**
+ * @summary List notifications for the logged-in patient
+ */
+export const getGetPatientNotificationsUrl = () => {
+  return `/api/consultations/notifications`;
+};
+
+export const getPatientNotifications = async (
+  options?: RequestInit,
+): Promise<NotificationList> => {
+  return customFetch<NotificationList>(getGetPatientNotificationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPatientNotificationsQueryKey = () => {
+  return [`/api/consultations/notifications`] as const;
+};
+
+export const getGetPatientNotificationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPatientNotifications>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPatientNotifications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetPatientNotificationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPatientNotifications>>
+  > = ({ signal }) => getPatientNotifications({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPatientNotifications>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPatientNotificationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPatientNotifications>>
+>;
+export type GetPatientNotificationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List notifications for the logged-in patient
+ */
+
+export function useGetPatientNotifications<
+  TData = Awaited<ReturnType<typeof getPatientNotifications>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPatientNotifications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPatientNotificationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark the patient's notifications as read (all, or a specific set)
+ */
+export const getMarkPatientNotificationsReadUrl = () => {
+  return `/api/consultations/notifications/read`;
+};
+
+export const markPatientNotificationsRead = async (
+  markPatientNotificationsReadBody?: MarkPatientNotificationsReadBody,
+  options?: RequestInit,
+): Promise<NotificationList> => {
+  return customFetch<NotificationList>(getMarkPatientNotificationsReadUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(markPatientNotificationsReadBody),
+  });
+};
+
+export const getMarkPatientNotificationsReadMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markPatientNotificationsRead>>,
+    TError,
+    { data: BodyType<MarkPatientNotificationsReadBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markPatientNotificationsRead>>,
+  TError,
+  { data: BodyType<MarkPatientNotificationsReadBody> },
+  TContext
+> => {
+  const mutationKey = ["markPatientNotificationsRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markPatientNotificationsRead>>,
+    { data: BodyType<MarkPatientNotificationsReadBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return markPatientNotificationsRead(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkPatientNotificationsReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markPatientNotificationsRead>>
+>;
+export type MarkPatientNotificationsReadMutationBody =
+  BodyType<MarkPatientNotificationsReadBody>;
+export type MarkPatientNotificationsReadMutationError =
+  ErrorType<ErrorResponse>;
+
+/**
+ * @summary Mark the patient's notifications as read (all, or a specific set)
+ */
+export const useMarkPatientNotificationsRead = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markPatientNotificationsRead>>,
+    TError,
+    { data: BodyType<MarkPatientNotificationsReadBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markPatientNotificationsRead>>,
+  TError,
+  { data: BodyType<MarkPatientNotificationsReadBody> },
+  TContext
+> => {
+  return useMutation(getMarkPatientNotificationsReadMutationOptions(options));
 };
 
 /**
