@@ -4,10 +4,12 @@ import { z } from "zod/v4";
 import { usersTable } from "./users";
 import { consultationsTable } from "./consultations";
 import { reportsTable } from "./reports";
+import { pharmacyRequestsTable } from "./pharmacyRequests";
 
 export const notificationTypeEnum = pgEnum("notification_type", [
   "consultation_booked",
   "report_shared",
+  "pharmacy_request",
 ]);
 
 export const notificationsTable = pgTable(
@@ -22,6 +24,9 @@ export const notificationsTable = pgTable(
       onDelete: "cascade",
     }),
     reportId: integer("report_id").references(() => reportsTable.id, { onDelete: "cascade" }),
+    pharmacyRequestId: integer("pharmacy_request_id").references(() => pharmacyRequestsTable.id, {
+      onDelete: "cascade",
+    }),
     message: text("message").notNull(),
     isRead: boolean("is_read").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),

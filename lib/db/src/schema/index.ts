@@ -5,4 +5,5 @@ export * from "./reminders";
 export * from "./doctors";
 export * from "./consultations";
 export * from "./consultationReportAccess";
+export * from "./pharmacyRequests";
 export * from "./notifications";

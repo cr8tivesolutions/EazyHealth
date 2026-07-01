@@ -171,6 +171,26 @@ export const GetPharmaciesResponseItem = zod.object({
 export const GetPharmaciesResponse = zod.array(GetPharmaciesResponseItem);
 
 /**
+ * Patient-only. Requires an authenticated user with the `patient` role.
+ * @summary Send a medication / availability request to a specific pharmacy
+ */
+export const CreatePharmacyRequestParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CreatePharmacyRequestBody = zod.object({
+  medicationName: zod
+    .string()
+    .describe("The medication or item the patient is requesting."),
+  note: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional extra details for the pharmacy (dosage, quantity, etc.).",
+    ),
+});
+
+/**
  * @summary Get medication reminders for current user
  */
 export const GetRemindersResponseItem = zod.object({
@@ -1010,11 +1030,16 @@ export const GetDoctorNotificationsResponse = zod.object({
   notifications: zod.array(
     zod.object({
       id: zod.number(),
-      type: zod.enum(["consultation_booked", "report_shared"]),
+      type: zod.enum([
+        "consultation_booked",
+        "report_shared",
+        "pharmacy_request",
+      ]),
       message: zod.string(),
       isRead: zod.boolean(),
       consultationId: zod.number().nullish(),
       reportId: zod.number().nullish(),
+      pharmacyRequestId: zod.number().nullish(),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -1037,11 +1062,16 @@ export const MarkDoctorNotificationsReadResponse = zod.object({
   notifications: zod.array(
     zod.object({
       id: zod.number(),
-      type: zod.enum(["consultation_booked", "report_shared"]),
+      type: zod.enum([
+        "consultation_booked",
+        "report_shared",
+        "pharmacy_request",
+      ]),
       message: zod.string(),
       isRead: zod.boolean(),
       consultationId: zod.number().nullish(),
       reportId: zod.number().nullish(),
+      pharmacyRequestId: zod.number().nullish(),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -1089,6 +1119,61 @@ export const UpdatePharmacyProfileResponse = zod.object({
   isActive: zod.boolean(),
   latitude: zod.number().nullish(),
   longitude: zod.number().nullish(),
+});
+
+/**
+ * @summary List notifications for the logged-in pharmacy
+ */
+export const GetPharmacyNotificationsResponse = zod.object({
+  notifications: zod.array(
+    zod.object({
+      id: zod.number(),
+      type: zod.enum([
+        "consultation_booked",
+        "report_shared",
+        "pharmacy_request",
+      ]),
+      message: zod.string(),
+      isRead: zod.boolean(),
+      consultationId: zod.number().nullish(),
+      reportId: zod.number().nullish(),
+      pharmacyRequestId: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  unreadCount: zod.number(),
+});
+
+/**
+ * @summary Mark the pharmacy's notifications as read (all, or a specific set)
+ */
+export const MarkPharmacyNotificationsReadBody = zod.object({
+  ids: zod
+    .array(zod.number())
+    .nullish()
+    .describe(
+      "Specific notification ids to mark read. Omit to mark all as read.",
+    ),
+});
+
+export const MarkPharmacyNotificationsReadResponse = zod.object({
+  notifications: zod.array(
+    zod.object({
+      id: zod.number(),
+      type: zod.enum([
+        "consultation_booked",
+        "report_shared",
+        "pharmacy_request",
+      ]),
+      message: zod.string(),
+      isRead: zod.boolean(),
+      consultationId: zod.number().nullish(),
+      reportId: zod.number().nullish(),
+      pharmacyRequestId: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  unreadCount: zod.number(),
 });
 
 /**

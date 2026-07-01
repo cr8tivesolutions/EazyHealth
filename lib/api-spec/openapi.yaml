@@ -225,6 +225,56 @@ paths:
                 items:
                   $ref: "#/components/schemas/Pharmacy"
 
+  /pharmacies/{id}/requests:
+    post:
+      operationId: createPharmacyRequest
+      tags: [pharmacies]
+      summary: Send a medication / availability request to a specific pharmacy
+      description: Patient-only. Requires an authenticated user with the `patient` role.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePharmacyRequestBody"
+      responses:
+        "201":
+          description: Request sent to the pharmacy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacyRequest"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not a patient account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Pharmacy not available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /reminders:
     get:
       operationId: getReminders
@@ -946,6 +996,50 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /pharmacy/notifications:
+    get:
+      operationId: getPharmacyNotifications
+      tags: [pharmacy]
+      summary: List notifications for the logged-in pharmacy
+      responses:
+        "200":
+          description: Pharmacy notifications with unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+        "403":
+          description: Not a pharmacy / no linked pharmacy profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /pharmacy/notifications/read:
+    post:
+      operationId: markPharmacyNotificationsRead
+      tags: [pharmacy]
+      summary: Mark the pharmacy's notifications as read (all, or a specific set)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkPharmacyNotificationsReadBody"
+      responses:
+        "200":
+          description: Updated notifications with unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /consultations/{id}/report-access:
     delete:
       operationId: revokeConsultationReport
@@ -1628,7 +1722,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [consultation_booked, report_shared]
+          enum: [consultation_booked, report_shared, pharmacy_request]
         message:
           type: string
         isRead:
@@ -1637,6 +1731,9 @@ components:
           type: integer
           nullable: true
         reportId:
+          type: integer
+          nullable: true
+        pharmacyRequestId:
           type: integer
           nullable: true
         createdAt:
@@ -1671,3 +1768,54 @@ components:
             type: integer
           nullable: true
           description: Specific notification ids to mark read. Omit to mark all as read.
+
+    MarkPharmacyNotificationsReadBody:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: Specific notification ids to mark read. Omit to mark all as read.
+
+    CreatePharmacyRequestBody:
+      type: object
+      properties:
+        medicationName:
+          type: string
+          description: The medication or item the patient is requesting.
+        note:
+          type: string
+          nullable: true
+          description: Optional extra details for the pharmacy (dosage, quantity, etc.).
+      required:
+        - medicationName
+
+    PharmacyRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        patientUserId:
+          type: integer
+        pharmacyId:
+          type: integer
+        medicationName:
+          type: string
+        note:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, fulfilled, declined]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - patientUserId
+        - pharmacyId
+        - medicationName
+        - status
+        - createdAt

@@ -2,18 +2,34 @@ import { useState } from "react";
 import {
   useGetPharmacies,
   getGetPharmaciesQueryKey,
+  useCreatePharmacyRequest,
+  type Pharmacy,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Search, Phone, Clock, Navigation } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { MapPin, Search, Phone, Clock, Navigation, Send } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 
 const CITIES = ["All", "Abuja", "Lagos", "Port Harcourt", "Owerri"];
 
 export default function Pharmacies() {
   const [activeCity, setActiveCity] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [requestPharmacy, setRequestPharmacy] = useState<Pharmacy | null>(null);
 
   const queryParams = {
     ...(activeCity !== "All" && { city: activeCity }),
@@ -121,15 +137,24 @@ export default function Pharmacies() {
                   )}
                 </div>
 
-                <a
-                  href={`https://maps.google.com/?q=${encodeURIComponent(pharmacy.name + " " + pharmacy.address + " " + pharmacy.city)}`}
-                  target="_blank"
-                  rel="norenoopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 text-sm font-medium text-primary bg-primary/5 hover:bg-primary/10 p-2 rounded-md transition-colors w-full"
-                  data-testid={`link-directions-${pharmacy.id}`}
-                >
-                  <Navigation className="w-4 h-4" /> Get Directions
-                </a>
+                <div className="space-y-2">
+                  <Button
+                    className="w-full"
+                    onClick={() => setRequestPharmacy(pharmacy)}
+                    data-testid={`button-request-${pharmacy.id}`}
+                  >
+                    <Send className="w-4 h-4 mr-2" /> Request medication
+                  </Button>
+                  <a
+                    href={`https://maps.google.com/?q=${encodeURIComponent(pharmacy.name + " " + pharmacy.address + " " + pharmacy.city)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 text-sm font-medium text-primary bg-primary/5 hover:bg-primary/10 p-2 rounded-md transition-colors w-full"
+                    data-testid={`link-directions-${pharmacy.id}`}
+                  >
+                    <Navigation className="w-4 h-4" /> Get Directions
+                  </a>
+                </div>
               </CardContent>
             </Card>
           ))}
@@ -155,6 +180,125 @@ export default function Pharmacies() {
           )}
         </div>
       )}
+
+      <RequestMedicationDialog
+        pharmacy={requestPharmacy}
+        onClose={() => setRequestPharmacy(null)}
+      />
     </div>
+  );
+}
+
+function RequestMedicationDialog({
+  pharmacy,
+  onClose,
+}: {
+  pharmacy: Pharmacy | null;
+  onClose: () => void;
+}) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const createRequest = useCreatePharmacyRequest();
+
+  const [medicationName, setMedicationName] = useState("");
+  const [note, setNote] = useState("");
+
+  const open = pharmacy !== null;
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      onClose();
+      setMedicationName("");
+      setNote("");
+    }
+  };
+
+  const handleSubmit = () => {
+    if (!pharmacy) return;
+    createRequest.mutate(
+      {
+        id: pharmacy.id,
+        data: {
+          medicationName: medicationName.trim(),
+          note: note.trim() || null,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Request sent",
+            description: `${pharmacy.name} has been notified about your request.`,
+          });
+          handleOpenChange(false);
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Couldn't send request",
+            description: err?.data?.error ?? err?.message ?? "Please try again.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Request medication</DialogTitle>
+          <DialogDescription>
+            {pharmacy
+              ? `Send a request to ${pharmacy.name}. They'll be notified and can follow up with you.`
+              : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        {!user ? (
+          <div className="py-4 text-sm text-muted-foreground">
+            Please log in to send a request to this pharmacy.
+          </div>
+        ) : (
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="medicationName">Medication or item</Label>
+              <Input
+                id="medicationName"
+                value={medicationName}
+                onChange={(e) => setMedicationName(e.target.value)}
+                placeholder="e.g. Amoxicillin 500mg"
+                data-testid="input-request-medication"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="note">Additional details (optional)</Label>
+              <Textarea
+                id="note"
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Quantity, dosage, or anything else the pharmacy should know."
+                data-testid="input-request-note"
+              />
+            </div>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>
+            Cancel
+          </Button>
+          {user && (
+            <Button
+              onClick={handleSubmit}
+              disabled={medicationName.trim().length < 2 || createRequest.isPending}
+              data-testid="button-submit-request"
+            >
+              {createRequest.isPending ? "Sending..." : "Send request"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

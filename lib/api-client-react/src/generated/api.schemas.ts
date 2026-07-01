@@ -374,6 +374,7 @@ export type NotificationType =
 export const NotificationType = {
   consultation_booked: "consultation_booked",
   report_shared: "report_shared",
+  pharmacy_request: "pharmacy_request",
 } as const;
 
 export interface Notification {
@@ -383,6 +384,7 @@ export interface Notification {
   isRead: boolean;
   consultationId?: number | null;
   reportId?: number | null;
+  pharmacyRequestId?: number | null;
   createdAt: string;
 }
 
@@ -394,6 +396,37 @@ export interface NotificationList {
 export interface MarkDoctorNotificationsReadBody {
   /** Specific notification ids to mark read. Omit to mark all as read. */
   ids?: number[] | null;
+}
+
+export interface MarkPharmacyNotificationsReadBody {
+  /** Specific notification ids to mark read. Omit to mark all as read. */
+  ids?: number[] | null;
+}
+
+export interface CreatePharmacyRequestBody {
+  /** The medication or item the patient is requesting. */
+  medicationName: string;
+  /** Optional extra details for the pharmacy (dosage, quantity, etc.). */
+  note?: string | null;
+}
+
+export type PharmacyRequestStatus =
+  (typeof PharmacyRequestStatus)[keyof typeof PharmacyRequestStatus];
+
+export const PharmacyRequestStatus = {
+  pending: "pending",
+  fulfilled: "fulfilled",
+  declined: "declined",
+} as const;
+
+export interface PharmacyRequest {
+  id: number;
+  patientUserId: number;
+  pharmacyId: number;
+  medicationName: string;
+  note?: string | null;
+  status: PharmacyRequestStatus;
+  createdAt: string;
 }
 
 export type GetPharmaciesParams = {

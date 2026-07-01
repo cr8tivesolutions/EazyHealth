@@ -8,6 +8,7 @@ import {
   usersTable,
   consultationReportAccessTable,
   notificationsTable,
+  pharmacyRequestsTable,
 } from "@workspace/db";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -27,6 +28,7 @@ import {
   type Pharmacy,
 } from "../agents/pharmacy-locator/PharmacyLocatorAgent.js";
 import { BookingAgent } from "../agents/booking/BookingAgent.js";
+import { PharmacyRequestAgent } from "../agents/pharmacyRequest/PharmacyRequestAgent.js";
 import { ReminderAgent } from "../agents/reminder/ReminderAgent.js";
 import {
   EscalationAgent,
@@ -738,9 +740,64 @@ export class OrchestratorService {
   }
 
   /**
-   * Lists the notifications for a provider (by their login user), newest first,
-   * along with the unread count.
+   * A patient sends a medication/availability request to a specific pharmacy.
+   * The request is validated + persisted, then the pharmacy's linked login user
+   * (if any) is notified so it appears on their dashboard.
    */
+  static async runPharmacyRequestWorkflow(input: {
+    patientUserId: number;
+    pharmacyId: number;
+    medicationName: string;
+    note?: string | null;
+  }): Promise<
+    | { ok: true; request: typeof pharmacyRequestsTable.$inferSelect }
+    | WorkflowError
+  > {
+    const validated = await PharmacyRequestAgent.run({
+      pharmacyId: input.pharmacyId,
+      medicationName: input.medicationName,
+      note: input.note,
+    });
+    if (!validated.ok) {
+      return { ok: false, reason: validated.reason, status: validated.status };
+    }
+
+    const [request] = await db
+      .insert(pharmacyRequestsTable)
+      .values({
+        patientUserId: input.patientUserId,
+        pharmacyId: validated.normalized.pharmacyId,
+        medicationName: validated.normalized.medicationName,
+        note: validated.normalized.note,
+      })
+      .returning();
+
+    if (!request) {
+      return { ok: false, reason: "Failed to persist pharmacy request", status: 500 };
+    }
+
+    // Notify the pharmacy provider (only pharmacies with a linked login account
+    // can sign in to the dashboard, so notifications are keyed to that user).
+    const pharmacyUserId = validated.pharmacy.userId;
+    if (pharmacyUserId !== null) {
+      const [patient] = await db
+        .select({ name: usersTable.name })
+        .from(usersTable)
+        .where(eq(usersTable.id, input.patientUserId))
+        .limit(1);
+
+      await OrchestratorService.createNotification({
+        recipientUserId: pharmacyUserId,
+        type: "pharmacy_request",
+        pharmacyRequestId: request.id,
+        patientName: patient?.name ?? null,
+        medicationName: validated.normalized.medicationName,
+      });
+    }
+
+    return { ok: true, request };
+  }
+
   static async runProviderNotificationsWorkflow(input: {
     userId: number;
   }): Promise<
@@ -799,7 +856,9 @@ export class OrchestratorService {
     type: NotificationType;
     consultationId?: number | null;
     reportId?: number | null;
+    pharmacyRequestId?: number | null;
     patientName?: string | null;
+    medicationName?: string | null;
   }): Promise<void> {
     const validated = await NotificationAgent.run(input);
     if (!validated.ok) {
@@ -815,6 +874,7 @@ export class OrchestratorService {
       type: validated.normalized.type,
       consultationId: validated.normalized.consultationId,
       reportId: validated.normalized.reportId,
+      pharmacyRequestId: validated.normalized.pharmacyRequestId,
       message: validated.normalized.message,
     });
   }

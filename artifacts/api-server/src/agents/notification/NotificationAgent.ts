@@ -1,11 +1,13 @@
-export type NotificationType = "consultation_booked" | "report_shared";
+export type NotificationType = "consultation_booked" | "report_shared" | "pharmacy_request";
 
 export type NotificationInput = {
   recipientUserId: number;
   type: NotificationType;
   consultationId?: number | null;
   reportId?: number | null;
+  pharmacyRequestId?: number | null;
   patientName?: string | null;
+  medicationName?: string | null;
 };
 
 export type NotificationResult =
@@ -16,6 +18,7 @@ export type NotificationResult =
         type: NotificationType;
         consultationId: number | null;
         reportId: number | null;
+        pharmacyRequestId: number | null;
         message: string;
       };
     }
@@ -46,6 +49,14 @@ export class NotificationAgent {
           ? `${patient} shared a medical report with you.`
           : "A patient shared a medical report with you.";
         break;
+      case "pharmacy_request": {
+        const medication = input.medicationName?.trim();
+        const who = patient ?? "A patient";
+        message = medication
+          ? `${who} requested "${medication}" from your pharmacy.`
+          : `${who} sent a medication request to your pharmacy.`;
+        break;
+      }
       default:
         return { ok: false, reason: "Unknown notification type", status: 400 };
     }
@@ -57,6 +68,7 @@ export class NotificationAgent {
         type: input.type,
         consultationId: input.consultationId ?? null,
         reportId: input.reportId ?? null,
+        pharmacyRequestId: input.pharmacyRequestId ?? null,
         message,
       },
     };

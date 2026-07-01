@@ -23,6 +23,7 @@ import type {
   CreateAdminDoctorBody,
   CreateAdminPharmacyBody,
   CreateConsultationBody,
+  CreatePharmacyRequestBody,
   CreateReminderBody,
   CreateReportBody,
   Doctor,
@@ -32,9 +33,11 @@ import type {
   HealthStatus,
   LoginBody,
   MarkDoctorNotificationsReadBody,
+  MarkPharmacyNotificationsReadBody,
   MessageResponse,
   NotificationList,
   Pharmacy,
+  PharmacyRequest,
   RegisterBody,
   Reminder,
   Report,
@@ -871,6 +874,95 @@ export function useGetPharmacies<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Patient-only. Requires an authenticated user with the `patient` role.
+ * @summary Send a medication / availability request to a specific pharmacy
+ */
+export const getCreatePharmacyRequestUrl = (id: number) => {
+  return `/api/pharmacies/${id}/requests`;
+};
+
+export const createPharmacyRequest = async (
+  id: number,
+  createPharmacyRequestBody: CreatePharmacyRequestBody,
+  options?: RequestInit,
+): Promise<PharmacyRequest> => {
+  return customFetch<PharmacyRequest>(getCreatePharmacyRequestUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createPharmacyRequestBody),
+  });
+};
+
+export const getCreatePharmacyRequestMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createPharmacyRequest>>,
+    TError,
+    { id: number; data: BodyType<CreatePharmacyRequestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createPharmacyRequest>>,
+  TError,
+  { id: number; data: BodyType<CreatePharmacyRequestBody> },
+  TContext
+> => {
+  const mutationKey = ["createPharmacyRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createPharmacyRequest>>,
+    { id: number; data: BodyType<CreatePharmacyRequestBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createPharmacyRequest(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreatePharmacyRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createPharmacyRequest>>
+>;
+export type CreatePharmacyRequestMutationBody =
+  BodyType<CreatePharmacyRequestBody>;
+export type CreatePharmacyRequestMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a medication / availability request to a specific pharmacy
+ */
+export const useCreatePharmacyRequest = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createPharmacyRequest>>,
+    TError,
+    { id: number; data: BodyType<CreatePharmacyRequestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createPharmacyRequest>>,
+  TError,
+  { id: number; data: BodyType<CreatePharmacyRequestBody> },
+  TContext
+> => {
+  return useMutation(getCreatePharmacyRequestMutationOptions(options));
+};
 
 /**
  * @summary Get medication reminders for current user
@@ -3507,6 +3599,170 @@ export const useUpdatePharmacyProfile = <
   TContext
 > => {
   return useMutation(getUpdatePharmacyProfileMutationOptions(options));
+};
+
+/**
+ * @summary List notifications for the logged-in pharmacy
+ */
+export const getGetPharmacyNotificationsUrl = () => {
+  return `/api/pharmacy/notifications`;
+};
+
+export const getPharmacyNotifications = async (
+  options?: RequestInit,
+): Promise<NotificationList> => {
+  return customFetch<NotificationList>(getGetPharmacyNotificationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPharmacyNotificationsQueryKey = () => {
+  return [`/api/pharmacy/notifications`] as const;
+};
+
+export const getGetPharmacyNotificationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPharmacyNotifications>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPharmacyNotifications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetPharmacyNotificationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPharmacyNotifications>>
+  > = ({ signal }) => getPharmacyNotifications({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPharmacyNotifications>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPharmacyNotificationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPharmacyNotifications>>
+>;
+export type GetPharmacyNotificationsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary List notifications for the logged-in pharmacy
+ */
+
+export function useGetPharmacyNotifications<
+  TData = Awaited<ReturnType<typeof getPharmacyNotifications>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPharmacyNotifications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPharmacyNotificationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark the pharmacy's notifications as read (all, or a specific set)
+ */
+export const getMarkPharmacyNotificationsReadUrl = () => {
+  return `/api/pharmacy/notifications/read`;
+};
+
+export const markPharmacyNotificationsRead = async (
+  markPharmacyNotificationsReadBody?: MarkPharmacyNotificationsReadBody,
+  options?: RequestInit,
+): Promise<NotificationList> => {
+  return customFetch<NotificationList>(getMarkPharmacyNotificationsReadUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(markPharmacyNotificationsReadBody),
+  });
+};
+
+export const getMarkPharmacyNotificationsReadMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markPharmacyNotificationsRead>>,
+    TError,
+    { data: BodyType<MarkPharmacyNotificationsReadBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markPharmacyNotificationsRead>>,
+  TError,
+  { data: BodyType<MarkPharmacyNotificationsReadBody> },
+  TContext
+> => {
+  const mutationKey = ["markPharmacyNotificationsRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markPharmacyNotificationsRead>>,
+    { data: BodyType<MarkPharmacyNotificationsReadBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return markPharmacyNotificationsRead(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkPharmacyNotificationsReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markPharmacyNotificationsRead>>
+>;
+export type MarkPharmacyNotificationsReadMutationBody =
+  BodyType<MarkPharmacyNotificationsReadBody>;
+export type MarkPharmacyNotificationsReadMutationError =
+  ErrorType<ErrorResponse>;
+
+/**
+ * @summary Mark the pharmacy's notifications as read (all, or a specific set)
+ */
+export const useMarkPharmacyNotificationsRead = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markPharmacyNotificationsRead>>,
+    TError,
+    { data: BodyType<MarkPharmacyNotificationsReadBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markPharmacyNotificationsRead>>,
+  TError,
+  { data: BodyType<MarkPharmacyNotificationsReadBody> },
+  TContext
+> => {
+  return useMutation(getMarkPharmacyNotificationsReadMutationOptions(options));
 };
 
 /**
