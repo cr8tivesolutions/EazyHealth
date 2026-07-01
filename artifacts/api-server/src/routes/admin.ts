@@ -219,6 +219,34 @@ router.patch("/users/:id/role", async (req, res) => {
   });
 });
 
+router.post("/users/:id/reset-password", async (req, res) => {
+  const id = parseInt(req.params["id"]!);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid user ID" });
+    return;
+  }
+
+  const result = await OrchestratorService.runAdminPasswordResetWorkflow({
+    userId: id,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json({
+    temporaryPassword: result.temporaryPassword,
+    user: {
+      id: result.user.id,
+      name: result.user.name,
+      email: result.user.email,
+      phone: result.user.phone,
+      role: result.user.role,
+      createdAt: result.user.createdAt,
+    },
+  });
+});
+
 router.get("/doctors", async (_req, res) => {
   const doctors = await db.select().from(doctorsTable).orderBy(desc(doctorsTable.id));
   res.json(doctors.map(formatDoctor));

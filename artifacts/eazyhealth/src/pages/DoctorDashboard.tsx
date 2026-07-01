@@ -8,6 +8,9 @@ import {
   useGetDoctorNotifications,
   getGetDoctorNotificationsQueryKey,
   useMarkDoctorNotificationsRead,
+  useGetDoctorProfile,
+  getGetDoctorProfileQueryKey,
+  useUpdateDoctorAvailability,
   type Consultation,
   type Notification,
 } from "@workspace/api-client-react";
@@ -30,7 +33,18 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Stethoscope, Video, FileText, Lock, Bell, CalendarPlus, Check } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Stethoscope, Video, FileText, Lock, Bell, CalendarPlus, Check, X, CalendarDays } from "lucide-react";
+
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
 
 function statusBadgeClass(status: string) {
   switch (status) {
@@ -98,6 +112,10 @@ export default function DoctorDashboard() {
         </Card>
       </div>
 
+      <div className="mb-8">
+        <AvailabilityCard />
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -121,9 +139,131 @@ export default function DoctorDashboard() {
   );
 }
 
+function AvailabilityCard() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: doctor, isLoading } = useGetDoctorProfile({
+    query: { queryKey: getGetDoctorProfileQueryKey() },
+  });
+  const updateAvailability = useUpdateDoctorAvailability();
+  const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (doctor) setSelected(doctor.availableDays ?? []);
+  }, [doctor?.id, doctor?.availableDays?.join(",")]);
+
+  const toggle = (day: string, checked: boolean) => {
+    setSelected((prev) =>
+      checked ? [...prev, day] : prev.filter((d) => d !== day),
+    );
+  };
+
+  const handleSave = () => {
+    const availableDays = WEEKDAYS.filter((d) => selected.includes(d));
+    updateAvailability.mutate(
+      { data: { availableDays } },
+      {
+        onSuccess: () => {
+          toast({ title: "Availability updated" });
+          queryClient.invalidateQueries({ queryKey: getGetDoctorProfileQueryKey() });
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Failed to update availability",
+            description: err?.data?.error ?? err?.message ?? "Please try again.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CalendarDays className="w-5 h-5 text-primary" /> My Availability
+        </CardTitle>
+        <CardDescription>
+          Choose the weekdays you accept consultations. Patients can only book on these days.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <Skeleton className="h-16 w-full" />
+        ) : !doctor ? (
+          <div className="text-sm text-muted-foreground">
+            No doctor profile is linked to your account yet.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {WEEKDAYS.map((day) => (
+                <label
+                  key={day}
+                  className="flex items-center gap-2 rounded-md border p-3 cursor-pointer hover:bg-muted/50"
+                  data-testid={`availability-day-${day}`}
+                >
+                  <Checkbox
+                    checked={selected.includes(day)}
+                    onCheckedChange={(v) => toggle(day, v === true)}
+                    data-testid={`checkbox-day-${day}`}
+                  />
+                  <span className="text-sm">{day}</span>
+                </label>
+              ))}
+            </div>
+            {selected.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                With no days selected, patients can book you on any day.
+              </p>
+            )}
+            <div className="flex justify-end">
+              <Button
+                onClick={handleSave}
+                disabled={updateAvailability.isPending}
+                data-testid="button-save-availability"
+              >
+                {updateAvailability.isPending ? "Saving..." : "Save availability"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function ConsultationsTable({ consultations }: { consultations: Consultation[] }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const quickUpdate = useUpdateDoctorConsultation();
+  const [pendingAction, setPendingAction] = useState<number | null>(null);
   const [managing, setManaging] = useState<Consultation | null>(null);
   const [viewingReport, setViewingReport] = useState<Consultation | null>(null);
+
+  const handleQuickStatus = (c: Consultation, status: "confirmed" | "cancelled") => {
+    setPendingAction(c.id);
+    quickUpdate.mutate(
+      { id: c.id, data: { status } },
+      {
+        onSuccess: () => {
+          toast({
+            title: status === "confirmed" ? "Consultation accepted" : "Consultation declined",
+          });
+          queryClient.invalidateQueries({ queryKey: getGetDoctorConsultationsQueryKey() });
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Failed to update",
+            description: err?.data?.error ?? err?.message ?? "Please try again.",
+            variant: "destructive",
+          });
+        },
+        onSettled: () => setPendingAction(null),
+      },
+    );
+  };
 
   return (
     <>
@@ -169,6 +309,27 @@ function ConsultationsTable({ consultations }: { consultations: Consultation[] }
                     >
                       <FileText className="w-4 h-4 mr-1" /> Report
                     </Button>
+                  )}
+                  {c.status === "pending" && (
+                    <>
+                      <Button
+                        size="sm"
+                        onClick={() => handleQuickStatus(c, "confirmed")}
+                        disabled={pendingAction === c.id}
+                        data-testid={`button-accept-doctor-${c.id}`}
+                      >
+                        <Check className="w-4 h-4 mr-1" /> Accept
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleQuickStatus(c, "cancelled")}
+                        disabled={pendingAction === c.id}
+                        data-testid={`button-decline-doctor-${c.id}`}
+                      >
+                        <X className="w-4 h-4 mr-1" /> Decline
+                      </Button>
+                    </>
                   )}
                   <Button
                     variant="outline"

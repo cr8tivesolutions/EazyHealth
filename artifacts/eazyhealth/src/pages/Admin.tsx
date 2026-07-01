@@ -10,6 +10,7 @@ import {
   getGetAdminConsultationsQueryKey,
   useUpdateAdminConsultation,
   useUpdateUserRole,
+  useResetUserPassword,
   useGetAdminDoctors,
   getGetAdminDoctorsQueryKey,
   useCreateAdminDoctor,
@@ -25,7 +26,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, FileText, MapPin, Pill, Activity, Video, Stethoscope, Store, Plus } from "lucide-react";
+import { Users, FileText, MapPin, Pill, Activity, Video, Stethoscope, Store, Plus, KeyRound, Copy } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, Cell } from "recharts";
 import { format } from "date-fns";
@@ -562,7 +563,29 @@ function UsersTable({ users }: { users: User[] }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const updateRole = useUpdateUserRole();
+  const resetPassword = useResetUserPassword();
   const [pendingId, setPendingId] = useState<number | null>(null);
+  const [resetResult, setResetResult] = useState<{ user: User; temporaryPassword: string } | null>(null);
+
+  const handleResetPassword = (user: User) => {
+    setPendingId(user.id);
+    resetPassword.mutate(
+      { id: user.id },
+      {
+        onSuccess: (res) => {
+          setResetResult({ user, temporaryPassword: res.temporaryPassword });
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Failed to reset password",
+            description: err?.data?.error ?? err?.message ?? "Please try again.",
+            variant: "destructive",
+          });
+        },
+        onSettled: () => setPendingId(null),
+      },
+    );
+  };
 
   const handleRoleChange = (user: User, role: string) => {
     if (role === user.role) return;
@@ -595,6 +618,7 @@ function UsersTable({ users }: { users: User[] }) {
             <TableHead>Email</TableHead>
             <TableHead>Joined</TableHead>
             <TableHead className="w-44">Role</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -622,11 +646,87 @@ function UsersTable({ users }: { users: User[] }) {
                   </SelectContent>
                 </Select>
               </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleResetPassword(user)}
+                  disabled={pendingId === user.id}
+                  data-testid={`button-reset-password-${user.id}`}
+                >
+                  <KeyRound className="w-4 h-4 mr-1" /> Reset password
+                </Button>
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+
+      <ResetPasswordResultDialog
+        result={resetResult}
+        onClose={() => setResetResult(null)}
+      />
     </div>
+  );
+}
+
+function ResetPasswordResultDialog({
+  result,
+  onClose,
+}: {
+  result: { user: User; temporaryPassword: string } | null;
+  onClose: () => void;
+}) {
+  const { toast } = useToast();
+
+  const handleCopy = async () => {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.temporaryPassword);
+      toast({ title: "Copied to clipboard" });
+    } catch {
+      toast({ title: "Couldn't copy", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Dialog open={!!result} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[440px]">
+        {result && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Temporary password generated</DialogTitle>
+              <DialogDescription>
+                Share this one-time password with {result.user.name} ({result.user.email}).
+                They should log in and change it. It won't be shown again.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex items-center gap-2 pt-2">
+              <code
+                className="flex-1 rounded-md bg-muted px-3 py-2 font-mono text-sm"
+                data-testid="text-temporary-password"
+              >
+                {result.temporaryPassword}
+              </code>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleCopy}
+                aria-label="Copy password"
+                data-testid="button-copy-password"
+              >
+                <Copy className="w-4 h-4" />
+              </Button>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button onClick={onClose}>Done</Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

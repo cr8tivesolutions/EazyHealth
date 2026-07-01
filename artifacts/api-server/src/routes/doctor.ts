@@ -2,8 +2,13 @@ import { Router } from "express";
 import { db, consultationsTable, usersTable, doctorsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { requireDoctor } from "../lib/auth.js";
-import { UpdateDoctorConsultationBody, MarkDoctorNotificationsReadBody } from "@workspace/api-zod";
+import {
+  UpdateDoctorConsultationBody,
+  MarkDoctorNotificationsReadBody,
+  UpdateDoctorAvailabilityBody,
+} from "@workspace/api-zod";
 import { formatConsultation, loadAccessByConsultation } from "./consultations.js";
+import { formatDoctor } from "./doctors.js";
 import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
 import type { notificationsTable } from "@workspace/db";
 
@@ -22,6 +27,35 @@ function formatNotification(n: typeof notificationsTable.$inferSelect) {
     createdAt: n.createdAt,
   };
 }
+
+router.get("/profile", async (req, res) => {
+  const result = await OrchestratorService.runDoctorProfileWorkflow({
+    doctorUserId: req.userId!,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+  res.json(formatDoctor(result.doctor));
+});
+
+router.patch("/availability", async (req, res) => {
+  const parsed = UpdateDoctorAvailabilityBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runDoctorAvailabilityUpdateWorkflow({
+    doctorUserId: req.userId!,
+    availableDays: parsed.data.availableDays,
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+  res.json(formatDoctor(result.doctor));
+});
 
 router.get("/consultations", async (req, res) => {
   const [doctor] = await db

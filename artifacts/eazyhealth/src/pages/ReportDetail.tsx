@@ -33,6 +33,9 @@ export default function ReportDetail() {
 
   const { analysisResult } = report;
 
+  const hasOriginalFile =
+    !!report.fileUrl && report.fileUrl.trim() !== "" && report.fileUrl !== "mock-url.pdf";
+
   const RiskIcon = analysisResult?.riskLevel === 'high' ? AlertOctagon : 
                    analysisResult?.riskLevel === 'moderate' ? AlertTriangle : 
                    CheckCircle2;
@@ -62,9 +65,20 @@ export default function ReportDetail() {
             </div>
           </div>
           
-          <Button variant="outline" className="shrink-0" data-testid="button-download-original">
-            <Download className="w-4 h-4 mr-2" /> View Original File
-          </Button>
+          {hasOriginalFile ? (
+            <Button variant="outline" className="shrink-0" asChild data-testid="button-download-original">
+              <a href={report.fileUrl!} target="_blank" rel="noopener noreferrer">
+                <Download className="w-4 h-4 mr-2" /> View Original File
+              </a>
+            </Button>
+          ) : (
+            <div className="shrink-0 flex flex-col items-start md:items-end gap-1">
+              <Button variant="outline" disabled data-testid="button-download-original">
+                <Download className="w-4 h-4 mr-2" /> View Original File
+              </Button>
+              <p className="text-xs text-muted-foreground">Original file not available for this report.</p>
+            </div>
+          )}
         </div>
       </div>
 

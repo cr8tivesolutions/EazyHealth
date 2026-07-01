@@ -296,6 +296,23 @@ function BookingDialog({
   const onSubmit = (values: BookingFormValues) => {
     if (!doctor) return;
     const scheduledAt = new Date(`${values.date}T${values.time}:00`);
+
+    const availableDays = doctor.availableDays ?? [];
+    if (availableDays.length > 0) {
+      const weekday = scheduledAt.toLocaleDateString("en-US", {
+        weekday: "long",
+        timeZone: "Africa/Lagos",
+      });
+      if (!availableDays.includes(weekday)) {
+        toast({
+          title: "Doctor not available that day",
+          description: `${doctor.name} is available on ${availableDays.join(", ")}. Please pick one of those days.`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     const sharingReport = reportId !== "none" && shareConsent;
 
     createMutation.mutate(
@@ -352,6 +369,11 @@ function BookingDialog({
                   />
                   {errors.date && (
                     <p className="text-xs text-destructive">{errors.date.message}</p>
+                  )}
+                  {(doctor.availableDays?.length ?? 0) > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      Available: {doctor.availableDays!.join(", ")}
+                    </p>
                   )}
                 </div>
                 <div className="space-y-2">

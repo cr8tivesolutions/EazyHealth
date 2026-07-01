@@ -1,1 +1,1 @@
-- [EazyHealth app notes](eazyhealth.md) — real DB user data (don't reseed; seeded creds absent), generated-client error shape (err.data?.error), consent-scoped report sharing model.
+- [Doctor availability weekday enforcement](doctor-availability-weekday.md) — weekday derived in Africa/Lagos tz on both client and server; empty availableDays = no restriction (bookable any day).

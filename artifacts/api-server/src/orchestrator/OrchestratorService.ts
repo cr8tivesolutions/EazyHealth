@@ -10,6 +10,8 @@ import {
   notificationsTable,
 } from "@workspace/db";
 import { eq, and, desc, inArray } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { randomInt } from "node:crypto";
 import { ConsentAgent } from "../agents/consent/ConsentAgent.js";
 import {
   ProviderAgent,
@@ -37,6 +39,30 @@ import {
 import { logger } from "../lib/logger.js";
 
 export type WorkflowError = { ok: false; reason: string; status: number };
+
+/** Canonical weekday names (Monday-first) used for doctor availability. */
+export const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+/**
+ * Generates a short, human-friendly temporary password (12 chars) drawn from an
+ * unambiguous alphabet (no 0/O/1/l/I). Comfortably satisfies the 6-char minimum.
+ */
+function generateTemporaryPassword(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  let result = "";
+  for (let i = 0; i < 12; i++) {
+    result += alphabet[randomInt(alphabet.length)];
+  }
+  return result;
+}
 
 export type ReportUploadInput = {
   userId: number;
@@ -475,6 +501,76 @@ export class OrchestratorService {
 
     if (!user) return { ok: false, reason: "User not found", status: 404 };
     return { ok: true, user };
+  }
+
+  /**
+   * Admin resets a user's password to a generated temporary one. Uses the same
+   * bcrypt hashing as registration. Returns the plaintext temporary password so
+   * the admin can hand it to the user (no email is sent).
+   */
+  static async runAdminPasswordResetWorkflow(input: {
+    userId: number;
+  }): Promise<
+    | { ok: true; temporaryPassword: string; user: typeof usersTable.$inferSelect }
+    | WorkflowError
+  > {
+    const temporaryPassword = generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+
+    const [user] = await db
+      .update(usersTable)
+      .set({ passwordHash })
+      .where(eq(usersTable.id, input.userId))
+      .returning();
+
+    if (!user) return { ok: false, reason: "User not found", status: 404 };
+    return { ok: true, temporaryPassword, user };
+  }
+
+  /**
+   * Doctor reads their own profile (linked by login user).
+   */
+  static async runDoctorProfileWorkflow(input: {
+    doctorUserId: number;
+  }): Promise<
+    | { ok: true; doctor: typeof doctorsTable.$inferSelect }
+    | WorkflowError
+  > {
+    const doctor = await OrchestratorService.resolveDoctorForUser(input.doctorUserId);
+    if (!doctor) return { ok: false, reason: "No doctor profile linked to this account", status: 403 };
+    return { ok: true, doctor };
+  }
+
+  /**
+   * Doctor updates their own available weekdays.
+   */
+  static async runDoctorAvailabilityUpdateWorkflow(input: {
+    doctorUserId: number;
+    availableDays: string[];
+  }): Promise<
+    | { ok: true; doctor: typeof doctorsTable.$inferSelect }
+    | WorkflowError
+  > {
+    const doctor = await OrchestratorService.resolveDoctorForUser(input.doctorUserId);
+    if (!doctor) return { ok: false, reason: "No doctor profile linked to this account", status: 403 };
+
+    const allowed = WEEKDAYS as readonly string[];
+    const invalid = input.availableDays.filter((d) => !allowed.includes(d));
+    if (invalid.length > 0) {
+      return { ok: false, reason: `Invalid weekday(s): ${invalid.join(", ")}`, status: 400 };
+    }
+
+    // De-duplicate and order canonically (Monday-first) for stable storage.
+    const availableDays = allowed.filter((d) => input.availableDays.includes(d));
+
+    const [updated] = await db
+      .update(doctorsTable)
+      .set({ availableDays })
+      .where(eq(doctorsTable.id, doctor.id))
+      .returning();
+
+    if (!updated) return { ok: false, reason: "Failed to update availability", status: 500 };
+    return { ok: true, doctor: updated };
   }
 
   /**

@@ -47,6 +47,25 @@ export class BookingAgent {
       return { ok: false, reason: "Doctor not available", status: 404 };
     }
 
+    // Enforce the doctor's available weekdays. We derive the weekday in the
+    // app's target timezone (Nigeria / WAT) so the check is deterministic
+    // regardless of the server's local timezone. Doctors with no availability
+    // configured are treated as available on any day (no restriction).
+    const availableDays = doctor.availableDays ?? [];
+    if (availableDays.length > 0) {
+      const weekday = scheduled.toLocaleDateString("en-US", {
+        weekday: "long",
+        timeZone: "Africa/Lagos",
+      });
+      if (!availableDays.includes(weekday)) {
+        return {
+          ok: false,
+          reason: `${doctor.name} is not available on ${weekday}. Available days: ${availableDays.join(", ")}.`,
+          status: 400,
+        };
+      }
+    }
+
     return {
       ok: true,
       normalized: {

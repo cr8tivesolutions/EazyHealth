@@ -38,9 +38,11 @@ import type {
   RegisterBody,
   Reminder,
   Report,
+  ResetPasswordResponse,
   UpdateAdminDoctorBody,
   UpdateAdminPharmacyBody,
   UpdateConsultationBody,
+  UpdateDoctorAvailabilityBody,
   UpdateDoctorConsultationBody,
   UpdatePharmacyProfileBody,
   UpdateReminderBody,
@@ -2188,6 +2190,90 @@ export const useUpdateUserRole = <
 };
 
 /**
+ * @summary Reset a user's password to a generated temporary one (admin)
+ */
+export const getResetUserPasswordUrl = (id: number) => {
+  return `/api/admin/users/${id}/reset-password`;
+};
+
+export const resetUserPassword = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ResetPasswordResponse> => {
+  return customFetch<ResetPasswordResponse>(getResetUserPasswordUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getResetUserPasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["resetUserPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return resetUserPassword(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetUserPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetUserPassword>>
+>;
+
+export type ResetUserPasswordMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Reset a user's password to a generated temporary one (admin)
+ */
+export const useResetUserPassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getResetUserPasswordMutationOptions(options));
+};
+
+/**
  * @summary List all doctors including inactive (admin)
  */
 export const getGetAdminDoctorsUrl = () => {
@@ -2681,6 +2767,168 @@ export const useUpdateAdminPharmacy = <
   TContext
 > => {
   return useMutation(getUpdateAdminPharmacyMutationOptions(options));
+};
+
+/**
+ * @summary Get the logged-in doctor's own profile
+ */
+export const getGetDoctorProfileUrl = () => {
+  return `/api/doctor/profile`;
+};
+
+export const getDoctorProfile = async (
+  options?: RequestInit,
+): Promise<Doctor> => {
+  return customFetch<Doctor>(getGetDoctorProfileUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDoctorProfileQueryKey = () => {
+  return [`/api/doctor/profile`] as const;
+};
+
+export const getGetDoctorProfileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDoctorProfile>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDoctorProfile>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDoctorProfileQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDoctorProfile>>
+  > = ({ signal }) => getDoctorProfile({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDoctorProfile>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDoctorProfileQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDoctorProfile>>
+>;
+export type GetDoctorProfileQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get the logged-in doctor's own profile
+ */
+
+export function useGetDoctorProfile<
+  TData = Awaited<ReturnType<typeof getDoctorProfile>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDoctorProfile>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDoctorProfileQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update the logged-in doctor's available weekdays
+ */
+export const getUpdateDoctorAvailabilityUrl = () => {
+  return `/api/doctor/availability`;
+};
+
+export const updateDoctorAvailability = async (
+  updateDoctorAvailabilityBody: UpdateDoctorAvailabilityBody,
+  options?: RequestInit,
+): Promise<Doctor> => {
+  return customFetch<Doctor>(getUpdateDoctorAvailabilityUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateDoctorAvailabilityBody),
+  });
+};
+
+export const getUpdateDoctorAvailabilityMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateDoctorAvailability>>,
+    TError,
+    { data: BodyType<UpdateDoctorAvailabilityBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateDoctorAvailability>>,
+  TError,
+  { data: BodyType<UpdateDoctorAvailabilityBody> },
+  TContext
+> => {
+  const mutationKey = ["updateDoctorAvailability"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateDoctorAvailability>>,
+    { data: BodyType<UpdateDoctorAvailabilityBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateDoctorAvailability(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateDoctorAvailabilityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateDoctorAvailability>>
+>;
+export type UpdateDoctorAvailabilityMutationBody =
+  BodyType<UpdateDoctorAvailabilityBody>;
+export type UpdateDoctorAvailabilityMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update the logged-in doctor's available weekdays
+ */
+export const useUpdateDoctorAvailability = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateDoctorAvailability>>,
+    TError,
+    { data: BodyType<UpdateDoctorAvailabilityBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateDoctorAvailability>>,
+  TError,
+  { data: BodyType<UpdateDoctorAvailabilityBody> },
+  TContext
+> => {
+  return useMutation(getUpdateDoctorAvailabilityMutationOptions(options));
 };
 
 /**

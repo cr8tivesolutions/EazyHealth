@@ -346,6 +346,28 @@ export interface UpdateDoctorConsultationBody {
   meetingLink?: string | null;
 }
 
+export type UpdateDoctorAvailabilityBodyAvailableDaysItem =
+  (typeof UpdateDoctorAvailabilityBodyAvailableDaysItem)[keyof typeof UpdateDoctorAvailabilityBodyAvailableDaysItem];
+
+export const UpdateDoctorAvailabilityBodyAvailableDaysItem = {
+  Monday: "Monday",
+  Tuesday: "Tuesday",
+  Wednesday: "Wednesday",
+  Thursday: "Thursday",
+  Friday: "Friday",
+  Saturday: "Saturday",
+  Sunday: "Sunday",
+} as const;
+
+export interface UpdateDoctorAvailabilityBody {
+  availableDays: UpdateDoctorAvailabilityBodyAvailableDaysItem[];
+}
+
+export interface ResetPasswordResponse {
+  temporaryPassword: string;
+  user: User;
+}
+
 export type NotificationType =
   (typeof NotificationType)[keyof typeof NotificationType];
 

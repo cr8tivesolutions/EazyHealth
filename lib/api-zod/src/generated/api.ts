@@ -668,6 +668,25 @@ export const UpdateUserRoleResponse = zod.object({
 });
 
 /**
+ * @summary Reset a user's password to a generated temporary one (admin)
+ */
+export const ResetUserPasswordParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ResetUserPasswordResponse = zod.object({
+  temporaryPassword: zod.string(),
+  user: zod.object({
+    id: zod.number(),
+    name: zod.string(),
+    email: zod.string(),
+    phone: zod.string().nullish(),
+    role: zod.enum(["patient", "admin", "doctor", "pharmacy"]),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
  * @summary List all doctors including inactive (admin)
  */
 export const GetAdminDoctorsResponseItem = zod.object({
@@ -803,6 +822,54 @@ export const UpdateAdminPharmacyResponse = zod.object({
   isActive: zod.boolean(),
   latitude: zod.number().nullish(),
   longitude: zod.number().nullish(),
+});
+
+/**
+ * @summary Get the logged-in doctor's own profile
+ */
+export const GetDoctorProfileResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  specialty: zod.string(),
+  bio: zod.string(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number(),
+  consultationFee: zod.number(),
+  languages: zod.array(zod.string()),
+  availableDays: zod.array(zod.string()),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary Update the logged-in doctor's available weekdays
+ */
+export const UpdateDoctorAvailabilityBody = zod.object({
+  availableDays: zod.array(
+    zod.enum([
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday",
+    ]),
+  ),
+});
+
+export const UpdateDoctorAvailabilityResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number().nullish(),
+  name: zod.string(),
+  specialty: zod.string(),
+  bio: zod.string(),
+  photoUrl: zod.string().nullish(),
+  yearsExperience: zod.number(),
+  consultationFee: zod.number(),
+  languages: zod.array(zod.string()),
+  availableDays: zod.array(zod.string()),
+  isActive: zod.boolean(),
 });
 
 /**
