@@ -9,8 +9,9 @@ import {
   consultationReportAccessTable,
   notificationsTable,
   pharmacyRequestsTable,
+  passwordResetTokensTable,
 } from "@workspace/db";
-import { eq, and, desc, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray, gt, isNull } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { randomInt } from "node:crypto";
 import { ConsentAgent } from "../agents/consent/ConsentAgent.js";
@@ -38,6 +39,8 @@ import {
   NotificationAgent,
   type NotificationType,
 } from "../agents/notification/NotificationAgent.js";
+import { PasswordResetAgent } from "../agents/passwordReset/PasswordResetAgent.js";
+import { sendEmail } from "../lib/email.js";
 import { logger } from "../lib/logger.js";
 
 export type WorkflowError = { ok: false; reason: string; status: number };
@@ -845,6 +848,145 @@ export class OrchestratorService {
       .where(and(...conditions));
 
     return OrchestratorService.runProviderNotificationsWorkflow({ userId: input.userId });
+  }
+
+  /**
+   * Self-service password reset request:
+   *   PasswordResetAgent (validate email + mint token) -> persist token hash ->
+   *   email the reset link.
+   *
+   * Always neutral: returns ok:true whether or not an account exists, so the
+   * response never reveals which emails are registered. Only a malformed email
+   * yields a 4xx (that is not account enumeration).
+   */
+  static async runPasswordResetRequestWorkflow(input: {
+    email: string;
+  }): Promise<{ ok: true } | WorkflowError> {
+    const validated = await PasswordResetAgent.run({ mode: "request", email: input.email });
+    if (!validated.ok) return validated;
+    if (validated.mode !== "request") return { ok: false, reason: "Invalid request", status: 400 };
+
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, validated.email))
+      .limit(1);
+
+    // Neutral response: silently succeed when no account matches.
+    if (!user) {
+      logger.info({ email: validated.email }, "password reset requested for unknown email");
+      return { ok: true };
+    }
+
+    // Invalidate any outstanding, unused tokens for this user before issuing a new one.
+    await db
+      .update(passwordResetTokensTable)
+      .set({ usedAt: new Date() })
+      .where(
+        and(
+          eq(passwordResetTokensTable.userId, user.id),
+          isNull(passwordResetTokensTable.usedAt),
+        ),
+      );
+
+    await db.insert(passwordResetTokensTable).values({
+      userId: user.id,
+      tokenHash: validated.tokenHash,
+      expiresAt: validated.expiresAt,
+    });
+
+    const domain = (process.env["REPLIT_DOMAINS"] || "").split(",")[0]?.trim();
+    const baseUrl = domain ? `https://${domain}` : "";
+    const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(validated.token)}`;
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Reset your EazyHealth password",
+        text:
+          `Hello ${user.name},\n\n` +
+          `We received a request to reset your EazyHealth password. ` +
+          `Use the link below to choose a new password. This link expires in 1 hour and can be used once.\n\n` +
+          `${resetUrl}\n\n` +
+          `If you did not request this, you can safely ignore this email — your password will not change.\n\n` +
+          `— The EazyHealth Team`,
+        html:
+          `<p>Hello ${user.name},</p>` +
+          `<p>We received a request to reset your EazyHealth password. ` +
+          `Click the button below to choose a new password. This link expires in <strong>1 hour</strong> and can be used once.</p>` +
+          `<p><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#0d9488;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600">Reset your password</a></p>` +
+          `<p>Or paste this link into your browser:<br><a href="${resetUrl}">${resetUrl}</a></p>` +
+          `<p>If you did not request this, you can safely ignore this email — your password will not change.</p>` +
+          `<p>— The EazyHealth Team</p>`,
+      });
+    } catch (err) {
+      // Log but stay neutral to the caller: never reveal whether an email was sent.
+      logger.error({ err, userId: user.id }, "password reset email failed to send");
+    }
+
+    return { ok: true };
+  }
+
+  /**
+   * Self-service password reset confirmation:
+   *   PasswordResetAgent (validate token + password) -> verify token is live ->
+   *   set new password -> single-use invalidation of the token.
+   */
+  static async runPasswordResetConfirmWorkflow(input: {
+    token: string;
+    password: string;
+  }): Promise<{ ok: true } | WorkflowError> {
+    const validated = await PasswordResetAgent.run({
+      mode: "confirm",
+      token: input.token,
+      password: input.password,
+    });
+    if (!validated.ok) return validated;
+    if (validated.mode !== "confirm") return { ok: false, reason: "Invalid request", status: 400 };
+
+    // Hash the new password before opening the transaction to keep the
+    // transaction short (bcrypt is intentionally slow).
+    const passwordHash = await bcrypt.hash(validated.password, 10);
+    const now = new Date();
+
+    return await db.transaction(async (tx) => {
+      // Atomically consume the token: only the first concurrent request whose
+      // token is still live (unused + unexpired) claims the row. This closes
+      // the check-then-act race that would otherwise let a token be reused.
+      const [claimed] = await tx
+        .update(passwordResetTokensTable)
+        .set({ usedAt: now })
+        .where(
+          and(
+            eq(passwordResetTokensTable.tokenHash, validated.tokenHash),
+            isNull(passwordResetTokensTable.usedAt),
+            gt(passwordResetTokensTable.expiresAt, now),
+          ),
+        )
+        .returning({ userId: passwordResetTokensTable.userId });
+
+      if (!claimed) {
+        return { ok: false, reason: "This reset link is invalid or has expired", status: 400 };
+      }
+
+      await tx
+        .update(usersTable)
+        .set({ passwordHash })
+        .where(eq(usersTable.id, claimed.userId));
+
+      // Single-use: clear any other outstanding tokens for this user.
+      await tx
+        .update(passwordResetTokensTable)
+        .set({ usedAt: now })
+        .where(
+          and(
+            eq(passwordResetTokensTable.userId, claimed.userId),
+            isNull(passwordResetTokensTable.usedAt),
+          ),
+        );
+
+      return { ok: true };
+    });
   }
 
   /**

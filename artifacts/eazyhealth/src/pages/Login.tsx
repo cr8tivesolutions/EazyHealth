@@ -105,7 +105,13 @@ export default function Login() {
         </form>
 
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          Forgot your password? Contact your administrator to reset it.
+          <Link
+            href="/forgot-password"
+            className="text-primary font-medium hover:underline"
+            data-testid="link-forgot-password"
+          >
+            Forgot your password?
+          </Link>
         </p>
 
         <div className="mt-6 text-center text-sm text-muted-foreground">

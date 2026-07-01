@@ -1,1 +1,3 @@
-- [Doctor availability weekday enforcement](doctor-availability-weekday.md) — weekday derived in Africa/Lagos tz on both client and server; empty availableDays = no restriction (bookable any day).
+- [Single-use token consumption](single-use-token-consumption.md) — consume reset/one-shot tokens with an atomic conditional UPDATE...RETURNING in a txn, never SELECT-then-UPDATE.
+- [Gmail email integration](gmail-email-integration.md) — send mail via @replit/connectors-sdk proxy; connection can be usable without a proposeIntegration binding step.
+- [Bash concurrency tests](bash-concurrency-tests.md) — set up state synchronously first, then fire parallel curls; watch `&`/`&&` precedence and readonly `UID`.

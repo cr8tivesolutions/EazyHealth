@@ -3,9 +3,13 @@ import bcrypt from "bcryptjs";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { signToken, requireAuth } from "../lib/auth.js";
-import { RegisterBody, LoginBody } from "@workspace/api-zod";
+import { RegisterBody, LoginBody, ForgotPasswordBody, ResetPasswordBody } from "@workspace/api-zod";
+import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
 
 const router = Router();
+
+const NEUTRAL_RESET_MESSAGE =
+  "If an account exists for that email, we've sent a link to reset your password.";
 
 router.post("/register", async (req, res) => {
   const parsed = RegisterBody.safeParse(req.body);
@@ -83,6 +87,45 @@ router.post("/login", async (req, res) => {
     },
     token,
   });
+});
+
+router.post("/forgot-password", async (req, res) => {
+  const parsed = ForgotPasswordBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runPasswordResetRequestWorkflow({
+    email: parsed.data.email,
+  });
+
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json({ message: NEUTRAL_RESET_MESSAGE });
+});
+
+router.post("/reset-password", async (req, res) => {
+  const parsed = ResetPasswordBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const result = await OrchestratorService.runPasswordResetConfirmWorkflow({
+    token: parsed.data.token,
+    password: parsed.data.password,
+  });
+
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.reason });
+    return;
+  }
+
+  res.json({ message: "Your password has been reset. You can now log in." });
 });
 
 router.post("/logout", (_req, res) => {

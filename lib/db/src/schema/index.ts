@@ -7,3 +7,4 @@ export * from "./consultations";
 export * from "./consultationReportAccess";
 export * from "./pharmacyRequests";
 export * from "./notifications";
+export * from "./passwordResetTokens";

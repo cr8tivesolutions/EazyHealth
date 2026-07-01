@@ -34,6 +34,16 @@ export default function Home() {
                 <Link href="/login">Login</Link>
               </Button>
             </div>
+            <p className="text-sm text-muted-foreground">
+              Trouble logging in?{" "}
+              <Link
+                href="/forgot-password"
+                className="text-primary font-medium hover:underline"
+                data-testid="link-forgot-password-home"
+              >
+                Reset your password
+              </Link>
+            </p>
           </div>
           <div className="relative rounded-2xl overflow-hidden shadow-2xl border-4 border-white">
             <img 

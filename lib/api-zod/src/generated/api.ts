@@ -47,6 +47,34 @@ export const LoginResponse = zod.object({
 });
 
 /**
+ * Sends a time-limited, single-use reset link to the email if an account exists. Always returns a neutral success message to avoid revealing whether an account is registered.
+ * @summary Request a password reset link
+ */
+export const ForgotPasswordBody = zod.object({
+  email: zod.string().email(),
+});
+
+export const ForgotPasswordResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * Validates the reset token (must exist, be unused, and not expired) and sets the new password. The token is invalidated after use.
+ * @summary Set a new password using a reset token
+ */
+
+export const resetPasswordBodyPasswordMin = 6;
+
+export const ResetPasswordBody = zod.object({
+  token: zod.string().min(1),
+  password: zod.string().min(resetPasswordBodyPasswordMin),
+});
+
+export const ResetPasswordResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
  * @summary Logout
  */
 export const LogoutResponse = zod.object({
