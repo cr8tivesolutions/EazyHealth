@@ -24,7 +24,7 @@ export default function Home() {
               Your Health. <span className="text-primary">Simplified.</span>
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground max-w-lg">
-              EazyHealth is Nigeria's health navigation companion. Make sense of medical reports, find trusted pharmacies, and never miss a medication again.
+              Browse care providers and keep a medication schedule. Report upload and analysis are not available yet.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
               <Button size="lg" asChild className="text-lg" data-testid="button-register">
@@ -64,8 +64,8 @@ export default function Home() {
               <div className="w-16 h-16 mx-auto bg-primary/10 rounded-full flex items-center justify-center">
                 <FileText className="w-8 h-8 text-primary" />
               </div>
-              <h3 className="text-xl font-semibold text-foreground">Understand Reports</h3>
-              <p className="text-muted-foreground">Upload your lab results and get simple, easy-to-understand summaries of what they mean.</p>
+              <h3 className="text-xl font-semibold text-foreground">Report Review — Coming Later</h3>
+              <p className="text-muted-foreground">Upload and analysis are unavailable. Discuss your original report with a qualified health professional.</p>
             </div>
             <div className="bg-secondary p-6 rounded-2xl border border-secondary-border text-center space-y-4 hover:shadow-md transition-shadow">
               <div className="w-16 h-16 mx-auto bg-primary/10 rounded-full flex items-center justify-center">
@@ -79,7 +79,7 @@ export default function Home() {
                 <Pill className="w-8 h-8 text-primary" />
               </div>
               <h3 className="text-xl font-semibold text-foreground">Track Medications</h3>
-              <p className="text-muted-foreground">Set reminders for your prescriptions so you never miss a dose again.</p>
+              <p className="text-muted-foreground">Keep a medication schedule. Automatic alerts are not available; use a separate alarm.</p>
             </div>
           </div>
         </div>

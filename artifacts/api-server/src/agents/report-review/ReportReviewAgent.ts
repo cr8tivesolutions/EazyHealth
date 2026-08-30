@@ -1,5 +1,3 @@
-import { generateMockAnalysis } from "../../lib/mockAnalysis.js";
-
 export type ReportReviewInput = {
   reportType:
     | "blood_test"
@@ -24,8 +22,12 @@ export type ReportReviewResult =
   | { ok: false; reason: string; status: number };
 
 export class ReportReviewAgent {
-  static async run(input: ReportReviewInput): Promise<ReportReviewResult> {
-    const analysis = generateMockAnalysis(input.reportType);
-    return { ok: true, analysis };
+  static async run(_input: ReportReviewInput): Promise<ReportReviewResult> {
+    // Fail closed until real file storage and a reviewed analysis workflow exist.
+    return {
+      ok: false,
+      status: 503,
+      reason: "Report upload and automated analysis are unavailable. No document has been stored or analysed. Please consult a qualified health professional about your report.",
+    };
   }
 }

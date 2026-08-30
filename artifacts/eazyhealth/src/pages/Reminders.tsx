@@ -92,7 +92,7 @@ export default function Reminders() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Medication Reminders</h1>
-          <p className="text-muted-foreground mt-1">Keep track of your prescriptions and never miss a dose.</p>
+          <p className="text-muted-foreground mt-1">Save a medication schedule. Automatic dose alerts are not available; use a separate alarm.</p>
         </div>
         
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
@@ -129,7 +129,7 @@ export default function Reminders() {
               <div className="space-y-2">
                 <Label htmlFor="frequency">Frequency</Label>
                 <Select onValueChange={(val) => setValue("frequency", val as CreateReminderBodyFrequency)} defaultValue="once_daily">
-                  <SelectTrigger>
+                  <SelectTrigger id="frequency">
                     <SelectValue placeholder="Select frequency" />
                   </SelectTrigger>
                   <SelectContent>
@@ -204,6 +204,7 @@ export default function Reminders() {
                     variant="ghost" 
                     size="icon" 
                     className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                    aria-label={`Delete reminder for ${reminder.medicationName}`}
                     onClick={() => handleDelete(reminder.id)}
                     data-testid={`button-delete-reminder-${reminder.id}`}
                   >
@@ -219,7 +220,7 @@ export default function Reminders() {
           <Pill className="w-16 h-16 mx-auto text-muted mb-4" />
           <h2 className="text-xl font-semibold mb-2">No active reminders</h2>
           <p className="text-muted-foreground max-w-md mx-auto mb-6">
-            Set up your first medication reminder to get notified when it's time for your dose.
+            Save your medication schedule here. This app does not currently send dose notifications.
           </p>
           <Button onClick={() => setIsAddOpen(true)}>Create a Reminder</Button>
         </div>

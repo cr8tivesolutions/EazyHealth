@@ -11,6 +11,7 @@ import { formatConsultation, loadAccessByConsultation } from "./consultations.js
 import { formatDoctor } from "./doctors.js";
 import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
 import type { notificationsTable } from "@workspace/db";
+import { formatReport } from "../lib/format-report.js";
 
 const router = Router();
 
@@ -152,17 +153,7 @@ router.get("/consultations/:id/report", async (req, res) => {
     return;
   }
 
-  res.json({
-    id: result.report.id,
-    userId: result.report.userId,
-    title: result.report.title,
-    reportType: result.report.reportType,
-    fileUrl: result.report.fileUrl,
-    fileType: result.report.fileType,
-    notes: result.report.notes,
-    analysisResult: result.report.analysisResult,
-    createdAt: result.report.createdAt,
-  });
+  res.json(formatReport(result.report));
 });
 
 router.get("/notifications", async (req, res) => {

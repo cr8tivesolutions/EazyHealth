@@ -21,6 +21,7 @@ import {
 import { formatConsultation } from "./consultations.js";
 import { formatDoctor } from "./doctors.js";
 import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
+import { formatReport } from "../lib/format-report.js";
 
 const router = Router();
 
@@ -52,17 +53,7 @@ router.get("/stats", async (_req, res) => {
     totalPharmacies: pharmacyCount?.count ?? 0,
     totalReminders: reminderCount?.count ?? 0,
     reportsByType: reportsByType.map((r) => ({ type: r.type, count: Number(r.count) })),
-    recentReports: recentReports.map((r) => ({
-      id: r.id,
-      userId: r.userId,
-      title: r.title,
-      reportType: r.reportType,
-      fileUrl: r.fileUrl,
-      fileType: r.fileType,
-      notes: r.notes,
-      analysisResult: r.analysisResult,
-      createdAt: r.createdAt,
-    })),
+    recentReports: recentReports.map(formatReport),
   });
 });
 
@@ -133,19 +124,7 @@ router.patch("/consultations/:id", async (req, res) => {
 
 router.get("/reports", async (_req, res) => {
   const reports = await db.select().from(reportsTable).orderBy(desc(reportsTable.createdAt));
-  res.json(
-    reports.map((r) => ({
-      id: r.id,
-      userId: r.userId,
-      title: r.title,
-      reportType: r.reportType,
-      fileUrl: r.fileUrl,
-      fileType: r.fileType,
-      notes: r.notes,
-      analysisResult: r.analysisResult,
-      createdAt: r.createdAt,
-    }))
-  );
+  res.json(reports.map(formatReport));
 });
 
 router.patch("/users/:id/role", async (req, res) => {

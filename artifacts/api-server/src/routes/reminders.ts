@@ -4,6 +4,8 @@ import { eq, desc } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
 import { CreateReminderBody, UpdateReminderBody } from "@workspace/api-zod";
 import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
+import { MedicationAgent } from "../agents/medication/MedicationAgent.js";
+import { ReminderAgent, hasValidReminderDates } from "../agents/reminder/ReminderAgent.js";
 
 const router = Router();
 
@@ -20,6 +22,10 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
+  if (!hasValidReminderDates(req.body)) {
+    res.status(400).json({ error: "Use valid calendar dates in YYYY-MM-DD format" });
+    return;
+  }
   const parsed = CreateReminderBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request body" });
@@ -52,6 +58,10 @@ router.put("/:id", async (req, res) => {
     return;
   }
 
+  if (!hasValidReminderDates(req.body)) {
+    res.status(400).json({ error: "Use valid calendar dates in YYYY-MM-DD format" });
+    return;
+  }
   const parsed = UpdateReminderBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request body" });
@@ -65,18 +75,29 @@ router.put("/:id", async (req, res) => {
   }
 
   const updateData = parsed.data;
+  const finalValues = { ...existing, ...updateData };
+  const medication = await MedicationAgent.run(finalValues);
+  if (!medication.ok) {
+    res.status(medication.status).json({ error: medication.reason });
+    return;
+  }
+  const schedule = await ReminderAgent.run(finalValues);
+  if (!schedule.ok) {
+    res.status(schedule.status).json({ error: schedule.reason });
+    return;
+  }
   const [updated] = await db
     .update(remindersTable)
     .set({
-      ...(updateData.medicationName !== undefined && { medicationName: updateData.medicationName }),
-      ...(updateData.dosage !== undefined && { dosage: updateData.dosage }),
-      ...(updateData.frequency !== undefined && { frequency: updateData.frequency as typeof remindersTable.$inferInsert["frequency"] }),
-      ...(updateData.reminderTime !== undefined && { reminderTime: updateData.reminderTime }),
+      ...(updateData.medicationName !== undefined && { medicationName: medication.normalized.medicationName }),
+      ...(updateData.dosage !== undefined && { dosage: medication.normalized.dosage }),
+      ...(updateData.frequency !== undefined && { frequency: medication.normalized.frequency }),
+      ...(updateData.reminderTime !== undefined && { reminderTime: medication.normalized.reminderTime }),
       ...(updateData.startDate !== undefined && {
-        startDate: toDateString(updateData.startDate),
+        startDate: schedule.normalized.startDate,
       }),
       ...(updateData.endDate !== undefined && {
-        endDate: updateData.endDate === null ? null : toDateString(updateData.endDate),
+        endDate: schedule.normalized.endDate,
       }),
       ...(updateData.notes !== undefined && { notes: updateData.notes }),
       ...(updateData.isActive !== undefined && { isActive: updateData.isActive }),
@@ -108,10 +129,6 @@ router.delete("/:id", async (req, res) => {
   await db.delete(remindersTable).where(eq(remindersTable.id, id));
   res.json({ message: "Reminder deleted successfully" });
 });
-
-function toDateString(value: Date | string): string {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
-}
 
 function formatReminder(reminder: typeof remindersTable.$inferSelect) {
   return {

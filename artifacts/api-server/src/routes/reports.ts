@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
 import { CreateReportBody } from "@workspace/api-zod";
 import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
+import { formatReport } from "../lib/format-report.js";
 
 const router = Router();
 
@@ -77,19 +78,5 @@ router.delete("/:id", async (req, res) => {
   await db.delete(reportsTable).where(eq(reportsTable.id, id));
   res.json({ message: "Report deleted successfully" });
 });
-
-function formatReport(report: typeof reportsTable.$inferSelect) {
-  return {
-    id: report.id,
-    userId: report.userId,
-    title: report.title,
-    reportType: report.reportType,
-    fileUrl: report.fileUrl,
-    fileType: report.fileType,
-    notes: report.notes,
-    analysisResult: report.analysisResult,
-    createdAt: report.createdAt,
-  };
-}
 
 export default router;

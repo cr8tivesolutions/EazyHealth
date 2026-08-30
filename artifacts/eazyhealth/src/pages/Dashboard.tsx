@@ -70,10 +70,10 @@ export default function Dashboard() {
                 <FileUp className="w-6 h-6 text-primary" />
               </div>
               <div>
-                <h3 className="font-semibold text-foreground">Upload Report</h3>
-                <p className="text-sm text-muted-foreground mb-4">Analyze lab results instantly</p>
+                <h3 className="font-semibold text-foreground">Medical Reports</h3>
+                <p className="text-sm text-muted-foreground mb-4">Upload and analysis unavailable</p>
                 <Button size="sm" asChild data-testid="button-upload-report">
-                  <Link href="/upload">Upload Now</Link>
+                  <Link href="/upload">Feature status</Link>
                 </Button>
               </div>
             </div>
@@ -122,7 +122,7 @@ export default function Dashboard() {
               </div>
               <div>
                 <h3 className="font-semibold text-foreground">Set Reminder</h3>
-                <p className="text-sm text-muted-foreground mb-4">Never miss your medications</p>
+                <p className="text-sm text-muted-foreground mb-4">Schedule only — no automatic alerts</p>
                 <Button size="sm" variant="outline" className="border-blue-200 text-blue-600 bg-white hover:bg-blue-50" asChild data-testid="button-set-reminder">
                   <Link href="/reminders">Manage Reminders</Link>
                 </Button>
@@ -174,7 +174,7 @@ export default function Dashboard() {
                 <Activity className="w-5 h-5 text-primary" />
                 Recent Reports
               </CardTitle>
-              <CardDescription>Your latest analyzed medical records</CardDescription>
+              <CardDescription>Saved records — no medical analysis</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/reports">View All</Link>
@@ -202,15 +202,6 @@ export default function Dashboard() {
                           </p>
                         </div>
                       </div>
-                      {report.analysisResult && (
-                        <div className={`text-xs px-2 py-1 rounded-full ${
-                          report.analysisResult.riskLevel === 'high' ? 'bg-destructive/10 text-destructive' :
-                          report.analysisResult.riskLevel === 'moderate' ? 'bg-accent/20 text-accent-foreground' :
-                          'bg-primary/10 text-primary'
-                        }`}>
-                          {report.analysisResult.riskLevel.charAt(0).toUpperCase() + report.analysisResult.riskLevel.slice(1)} Risk
-                        </div>
-                      )}
                     </div>
                   </Link>
                 ))}
@@ -218,9 +209,9 @@ export default function Dashboard() {
             ) : (
               <div className="text-center py-8 text-muted-foreground">
                 <FileText className="w-12 h-12 mx-auto text-muted mb-3" />
-                <p>No reports uploaded yet.</p>
+                <p>No saved reports.</p>
                 <Button variant="link" asChild className="mt-2 text-primary">
-                  <Link href="/upload">Upload your first report</Link>
+                  <Link href="/upload">About report availability</Link>
                 </Button>
               </div>
             )}

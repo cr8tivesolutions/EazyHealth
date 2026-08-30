@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User } from "@workspace/api-client-react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { getMe, type User } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { readStoredToken, setSessionToken } from "@/lib/auth-session";
 
 type AuthContextValue = {
   user: User | null;
@@ -12,39 +14,57 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const sessionCheck = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("eazyhealth_user");
-    const storedToken = localStorage.getItem("eazyhealth_token");
-
-    if (storedUser && storedToken) {
-      try {
-        setUser(JSON.parse(storedUser));
-        setToken(storedToken);
-      } catch (e) {
-        console.error("Failed to parse stored user", e);
-        localStorage.removeItem("eazyhealth_user");
-        localStorage.removeItem("eazyhealth_token");
-      }
+    const controller = new AbortController();
+    sessionCheck.current = controller;
+    const storedToken = readStoredToken();
+    if (!storedToken) {
+      setIsLoading(false);
+      return;
     }
-    setIsLoading(false);
-  }, []);
+
+    // A cached profile is not proof of a valid session. Ask the server first.
+    getMe({ headers: { Authorization: `Bearer ${storedToken}` }, signal: controller.signal })
+      .then((verifiedUser) => {
+        if (controller.signal.aborted) return;
+        setSessionToken(storedToken);
+        setUser(verifiedUser);
+        setToken(storedToken);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const status = (error as { status?: number })?.status;
+        if (status === 401 || status === 403) setSessionToken(null);
+        queryClient.clear();
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, [queryClient]);
 
   const login = (newUser: User, newToken: string) => {
+    sessionCheck.current?.abort();
+    queryClient.clear();
+    setSessionToken(newToken);
     setUser(newUser);
     setToken(newToken);
-    localStorage.setItem("eazyhealth_user", JSON.stringify(newUser));
-    localStorage.setItem("eazyhealth_token", newToken);
+    setIsLoading(false);
   };
 
   const logout = () => {
+    sessionCheck.current?.abort();
+    setSessionToken(null);
     setUser(null);
     setToken(null);
-    localStorage.removeItem("eazyhealth_user");
-    localStorage.removeItem("eazyhealth_token");
+    setIsLoading(false);
+    queryClient.clear();
   };
 
   return (
@@ -56,8 +76,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
+  if (!ctx) throw new Error("useAuth must be used within an AuthProvider");
   return ctx;
 }

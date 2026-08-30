@@ -455,8 +455,8 @@ function BookingDialog({
               </div>
 
               <p className="text-xs text-muted-foreground bg-muted/50 rounded-md p-3">
-                Available on {doctor.availableDays.join(", ")}. We will confirm your time and
-                send the meeting link by email.
+                Available on {doctor.availableDays.join(", ") || "any day"}. Check My Consultations
+                for provider confirmation and a meeting link. Email delivery is not available.
               </p>
 
               <div className="pt-2 flex justify-end gap-2">
@@ -477,6 +477,10 @@ function BookingDialog({
 
         {success && doctor && (
           <div className="py-4 text-center">
+            <DialogHeader className="sr-only">
+              <DialogTitle>Consultation requested</DialogTitle>
+              <DialogDescription>Check My Consultations for the provider response.</DialogDescription>
+            </DialogHeader>
             <div className="mx-auto w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-3">
               <CheckCircle2 className="w-8 h-8 text-primary" />
             </div>
@@ -485,12 +489,12 @@ function BookingDialog({
               Your consultation request with {doctor.name} is pending confirmation. You can
               track its status in your consultations.
             </p>
-            <div className="flex gap-2 justify-center mt-5">
+            <div className="flex flex-col sm:flex-row gap-2 justify-center mt-5">
               <Button variant="outline" onClick={handleClose}>
                 Browse more doctors
               </Button>
-              <Link href="/consultations">
-                <Button onClick={handleClose}>View my consultations</Button>
+              <Link href="/consultations" className="w-full sm:w-auto">
+                <Button className="w-full" onClick={handleClose}>View my consultations</Button>
               </Link>
             </div>
           </div>

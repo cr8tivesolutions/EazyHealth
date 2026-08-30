@@ -2,16 +2,21 @@ import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { requireSessionSecret } from "./session-secret.js";
 
-const JWT_SECRET = process.env["SESSION_SECRET"] || "eazyhealth-secret-key";
+const JWT_SECRET = requireSessionSecret(process.env["SESSION_SECRET"]);
 
 export function signToken(userId: number, role: string): string {
-  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: "7d", algorithm: "HS256" });
 }
 
 export function verifyToken(token: string): { userId: number; role: string } | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as { userId: number; role: string };
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
+    if (typeof decoded === "string" || !Number.isSafeInteger(decoded.userId) || decoded.userId <= 0 || typeof decoded.role !== "string") {
+      return null;
+    }
+    return { userId: decoded.userId, role: decoded.role };
   } catch {
     return null;
   }

@@ -32,11 +32,11 @@ export default function Reports() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Medical Reports</h1>
-          <p className="text-muted-foreground mt-1">Manage and review all your analyzed lab results.</p>
+          <p className="text-muted-foreground mt-1">Saved report records. Upload and analysis are unavailable.</p>
         </div>
         <Button asChild data-testid="button-new-report">
           <Link href="/upload" className="flex items-center gap-2">
-            <Plus className="w-4 h-4" /> Upload New Report
+            <Plus className="w-4 h-4" /> Feature status
           </Link>
         </Button>
       </div>
@@ -92,15 +92,6 @@ export default function Reports() {
                     <span className="text-xs font-medium bg-muted px-2 py-1 rounded-md text-foreground uppercase tracking-wide">
                       {report.reportType.replace("_", " ")}
                     </span>
-                    {report.analysisResult && (
-                      <span className={`text-xs font-medium px-2 py-1 rounded-md ${
-                        report.analysisResult.riskLevel === 'high' ? 'bg-destructive/10 text-destructive' :
-                        report.analysisResult.riskLevel === 'moderate' ? 'bg-accent/20 text-accent-foreground' :
-                        'bg-primary/10 text-primary'
-                      }`}>
-                        {report.analysisResult.riskLevel.charAt(0).toUpperCase() + report.analysisResult.riskLevel.slice(1)} Risk
-                      </span>
-                    )}
                   </div>
                   <Button variant="ghost" size="sm" asChild className="text-primary hover:text-primary hover:bg-primary/5" data-testid={`link-report-details-${report.id}`}>
                     <Link href={`/reports/${report.id}`} className="flex items-center gap-1">
@@ -119,10 +110,10 @@ export default function Reports() {
           </div>
           <h2 className="text-xl font-semibold mb-2">No reports yet</h2>
           <p className="text-muted-foreground max-w-md mx-auto mb-6">
-            Upload your first medical report to get a simplified, easy-to-understand analysis of your health data.
+            Upload and analysis are not ready. Keep your original report and discuss it with a qualified health professional.
           </p>
           <Button asChild size="lg">
-            <Link href="/upload">Upload a Report</Link>
+            <Link href="/upload">Feature status</Link>
           </Button>
         </div>
       )}
