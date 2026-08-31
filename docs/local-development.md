@@ -105,6 +105,40 @@ Never put database credentials or the signing key in a `VITE_` variable.
 
 ## Current feature boundaries
 
+- Password recovery now supports private **local test previews**, not real inbox
+  delivery. The one-click launcher enables this automatically. Start the app,
+  use **Forgot password**, then double-click **Open Test Emails.cmd** in the repo
+  and open the newest HTML file. Its **Choose a new password** link opens the app.
+  Use fictional test accounts, never real patient information.
+- Previews live in `.local/password-reset-mail`, are ignored by Git, and are
+  blocked by both Vite development servers' private-file deny lists. They contain
+  usable reset links: do not share, upload, or screenshot the link. Delete old
+  previews through File Explorer when finished. Closing the app does not delete
+  them; links expire after one hour and can only be used once. A newer request
+  invalidates older links. If you refresh the password form, reopen its preview
+  because the token is kept only in page memory and removed from the address bar.
+- A successful password change invalidates earlier sign-ins. This update also
+  requires everyone with an older session to sign in once again; it does not
+  change their existing password. Invalid/expired links and temporary server or
+  connection failures are shown differently so a temporary error can be retried.
+- A standalone API (including Replit) defaults to **recovery unavailable**, rather
+  than pretending email was sent. Real email delivery must be selected, configured,
+  and verified before public use. The old Replit Gmail helper is no longer called
+  by password recovery. An acknowledgement deliberately does not reveal whether
+  an email address exists or guarantee that its private preview was saved.
+- Manual preview configuration uses `PASSWORD_RESET_DELIVERY=local-preview`,
+  `NODE_ENV=development`, `HOST=127.0.0.1`, `APP_PUBLIC_URL=http://localhost:5173/`,
+  and an absolute `PASSWORD_RESET_PREVIEW_DIR` ending in
+  `.local/password-reset-mail`. It also requires a loopback PostgreSQL URL.
+  The launcher supplies these server-only settings without editing `.env.local`.
+  Production mode, a public listener, a remote database, and remote reset-link
+  destinations refuse preview delivery. No reset link is returned in an API
+  response or written to startup logs.
+- Reset requests have single-process limits of five requests per address and
+  thirty per source IP per fifteen minutes; confirmation attempts have a twenty
+  per source IP limit. These reset on server restart and are not a substitute for
+  distributed abuse protection before deployment. Password-policy improvements
+  and real password-change email notifications remain part of production readiness.
 - Report upload and automated analysis are disabled. The old implementation did
   not store the selected document and returned simulated findings. The API now
   rejects new report submissions with 503. Existing records remain in the database,
@@ -122,3 +156,12 @@ local PostgreSQL database with the schema applied. Existing integration tests ad
 uniquely named fictional fixtures and remove them afterward; never point them at
 production. Load a dedicated test database configuration before running
 `pnpm --dir artifacts/api-server test`.
+
+`passwordRecovery.test.ts` exercises the full reset API with uniquely named
+fictional accounts and a temporary preview directory. It checks expiry, reuse,
+simultaneous confirmation, new-password login, previous-session rejection,
+unavailable delivery, and cleanup. Existing account password hashes must remain
+unchanged. `passwordResetDelivery.test.ts` checks local-only configuration,
+preview escaping, and bounded attempt limits.
+
+Security reference: [OWASP Forgot Password guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).

@@ -171,21 +171,21 @@ describe("Admin password reset", () => {
     it("returns 403 for a non-admin caller", async () => {
       const res = await request(app)
         .post(`/api/admin/users/${resetTarget.id}/reset-password`)
-        .set("Authorization", `Bearer ${signToken(patientUser.id, "patient")}`);
+        .set("Authorization", `Bearer ${signToken(patientUser.id, "patient", patientUser.passwordHash)}`);
       expect(res.status).toBe(403);
     });
 
     it("returns 404 for a missing user (admin caller)", async () => {
       const res = await request(app)
         .post(`/api/admin/users/999999999/reset-password`)
-        .set("Authorization", `Bearer ${signToken(adminUser.id, "admin")}`);
+        .set("Authorization", `Bearer ${signToken(adminUser.id, "admin", adminUser.passwordHash)}`);
       expect(res.status).toBe(404);
     });
 
     it("returns temporaryPassword and user shape for an admin caller", async () => {
       const res = await request(app)
         .post(`/api/admin/users/${resetTarget.id}/reset-password`)
-        .set("Authorization", `Bearer ${signToken(adminUser.id, "admin")}`);
+        .set("Authorization", `Bearer ${signToken(adminUser.id, "admin", adminUser.passwordHash)}`);
       expect(res.status).toBe(200);
       expect(typeof res.body.temporaryPassword).toBe("string");
       expect(res.body.temporaryPassword.length).toBeGreaterThanOrEqual(6);

@@ -50,6 +50,8 @@ export default defineConfig({
     output: {
       workspace: apiZodSrc,
       client: "zod",
+      // This package has a hand-written index; Zod does not emit api.schemas.ts.
+      indexFiles: false,
       target: "generated",
 
       mode: "split",

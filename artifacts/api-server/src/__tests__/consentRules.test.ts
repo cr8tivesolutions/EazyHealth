@@ -454,10 +454,10 @@ describe("Role guards on provider routes", () => {
   let pharmacyToken: string;
 
   beforeAll(() => {
-    patientToken = signToken(patient.id, "patient");
-    doctorToken = signToken(doctorUser.id, "doctor");
-    adminToken = signToken(adminUser.id, "admin");
-    pharmacyToken = signToken(pharmacyUser.id, "pharmacy");
+    patientToken = signToken(patient.id, "patient", patient.passwordHash);
+    doctorToken = signToken(doctorUser.id, "doctor", doctorUser.passwordHash);
+    adminToken = signToken(adminUser.id, "admin", adminUser.passwordHash);
+    pharmacyToken = signToken(pharmacyUser.id, "pharmacy", pharmacyUser.passwordHash);
   });
 
   describe("GET /api/admin/stats", () => {

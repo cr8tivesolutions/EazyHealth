@@ -313,7 +313,7 @@ export const useLogin = <
 };
 
 /**
- * Sends a time-limited, single-use reset link to the email if an account exists. Always returns a neutral success message to avoid revealing whether an account is registered.
+ * Requests time-limited, single-use reset instructions. Local development saves a private preview rather than sending email. Returns a neutral acknowledgement, not a delivery guarantee, without revealing whether an account is registered. Unconfigured delivery returns 503.
  * @summary Request a password reset link
  */
 export const getForgotPasswordUrl = () => {
@@ -400,7 +400,7 @@ export const useForgotPassword = <
 };
 
 /**
- * Validates the reset token (must exist, be unused, and not expired) and sets the new password. The token is invalidated after use.
+ * Validates the reset token (must exist, be unused, and not expired) and sets the new password. The token and prior sign-ins are invalidated after use.
  * @summary Set a new password using a reset token
  */
 export const getResetPasswordUrl = () => {

@@ -11,7 +11,7 @@ import {
   pharmacyRequestsTable,
   passwordResetTokensTable,
 } from "@workspace/db";
-import { eq, and, desc, inArray, gt, isNull } from "drizzle-orm";
+import { eq, and, desc, inArray, gt, isNull, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { randomInt } from "node:crypto";
 import { ConsentAgent } from "../agents/consent/ConsentAgent.js";
@@ -40,7 +40,7 @@ import {
   type NotificationType,
 } from "../agents/notification/NotificationAgent.js";
 import { PasswordResetAgent } from "../agents/passwordReset/PasswordResetAgent.js";
-import { sendEmail } from "../lib/email.js";
+import { preparePreviewDelivery, saveResetPreview, RESET_UNAVAILABLE } from "../lib/password-reset-delivery.js";
 import { logger } from "../lib/logger.js";
 
 export type WorkflowError = { ok: false; reason: string; status: number };
@@ -650,14 +650,12 @@ export class OrchestratorService {
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, 10);
 
-    const [user] = await db
-      .update(usersTable)
-      .set({ passwordHash })
-      .where(eq(usersTable.id, input.userId))
-      .returning();
-
-    if (!user) return { ok: false, reason: "User not found", status: 404 };
-    return { ok: true, temporaryPassword, user };
+    return db.transaction(async tx => {
+      const [user] = await tx.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, input.userId)).returning();
+      if (!user) return { ok: false, reason: "User not found", status: 404 };
+      await tx.update(passwordResetTokensTable).set({ usedAt: new Date() }).where(and(eq(passwordResetTokensTable.userId, user.id), isNull(passwordResetTokensTable.usedAt)));
+      return { ok: true, temporaryPassword, user };
+    });
   }
 
   /**
@@ -981,7 +979,8 @@ export class OrchestratorService {
   /**
    * Self-service password reset request:
    *   PasswordResetAgent (validate email + mint token) -> persist token hash ->
-   *   email the reset link.
+   *   save a private local preview. Live email delivery is deliberately disabled
+   *   until a delivery service is explicitly configured and verified.
    *
    * Always neutral: returns ok:true whether or not an account exists, so the
    * response never reveals which emails are registered. Only a malformed email
@@ -994,62 +993,33 @@ export class OrchestratorService {
     if (!validated.ok) return validated;
     if (validated.mode !== "request") return { ok: false, reason: "Invalid request", status: 400 };
 
-    const [user] = await db
+    const delivery = await preparePreviewDelivery();
+    if (!delivery) return { ok: false, reason: RESET_UNAVAILABLE, status: 503 };
+
+    const matches = await db
       .select()
       .from(usersTable)
-      .where(eq(usersTable.email, validated.email))
-      .limit(1);
+      .where(sql`lower(${usersTable.email}) = ${validated.email}`)
+      .limit(2);
 
-    // Neutral response: silently succeed when no account matches.
-    if (!user) {
-      logger.info({ email: validated.email }, "password reset requested for unknown email");
-      return { ok: true };
-    }
+    // Do not disclose unknown or ambiguous addresses, in responses or logs.
+    if (matches.length !== 1) return { ok: true };
+    const user = matches[0]!;
 
-    // Invalidate any outstanding, unused tokens for this user before issuing a new one.
-    await db
-      .update(passwordResetTokensTable)
-      .set({ usedAt: new Date() })
-      .where(
-        and(
-          eq(passwordResetTokensTable.userId, user.id),
-          isNull(passwordResetTokensTable.usedAt),
-        ),
-      );
-
-    await db.insert(passwordResetTokensTable).values({
-      userId: user.id,
-      tokenHash: validated.tokenHash,
-      expiresAt: validated.expiresAt,
+    // Serialize request/confirmation per user with short transactions. No file or
+    // network operation is performed while this row lock is held.
+    await db.transaction(async tx => {
+      await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, user.id)).for("update");
+      await tx.update(passwordResetTokensTable).set({ usedAt: new Date() }).where(and(eq(passwordResetTokensTable.userId, user.id), isNull(passwordResetTokensTable.usedAt)));
+      await tx.insert(passwordResetTokensTable).values({ userId: user.id, tokenHash: validated.tokenHash, expiresAt: validated.expiresAt });
     });
 
-    const domain = (process.env["REPLIT_DOMAINS"] || "").split(",")[0]?.trim();
-    const baseUrl = domain ? `https://${domain}` : "";
-    const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(validated.token)}`;
-
     try {
-      await sendEmail({
-        to: user.email,
-        subject: "Reset your EazyHealth password",
-        text:
-          `Hello ${user.name},\n\n` +
-          `We received a request to reset your EazyHealth password. ` +
-          `Use the link below to choose a new password. This link expires in 1 hour and can be used once.\n\n` +
-          `${resetUrl}\n\n` +
-          `If you did not request this, you can safely ignore this email — your password will not change.\n\n` +
-          `— The EazyHealth Team`,
-        html:
-          `<p>Hello ${user.name},</p>` +
-          `<p>We received a request to reset your EazyHealth password. ` +
-          `Click the button below to choose a new password. This link expires in <strong>1 hour</strong> and can be used once.</p>` +
-          `<p><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#0d9488;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600">Reset your password</a></p>` +
-          `<p>Or paste this link into your browser:<br><a href="${resetUrl}">${resetUrl}</a></p>` +
-          `<p>If you did not request this, you can safely ignore this email — your password will not change.</p>` +
-          `<p>— The EazyHealth Team</p>`,
-      });
-    } catch (err) {
-      // Log but stay neutral to the caller: never reveal whether an email was sent.
-      logger.error({ err, userId: user.id }, "password reset email failed to send");
+      await saveResetPreview({ name: user.name, email: user.email, token: validated.token }, delivery);
+    } catch {
+      await db.delete(passwordResetTokensTable).where(eq(passwordResetTokensTable.tokenHash, validated.tokenHash));
+      // No raw error object, email address, password, or token in diagnostics.
+      logger.error("Password recovery preview could not be saved. Check local folder permissions.");
     }
 
     return { ok: true };
@@ -1072,12 +1042,17 @@ export class OrchestratorService {
     if (!validated.ok) return validated;
     if (validated.mode !== "confirm") return { ok: false, reason: "Invalid request", status: 400 };
 
+    const [candidate] = await db.select({ userId: passwordResetTokensTable.userId }).from(passwordResetTokensTable).where(eq(passwordResetTokensTable.tokenHash, validated.tokenHash)).limit(1);
+    if (!candidate) return { ok: false, reason: "This reset link is invalid or has expired", status: 400 };
+
     // Hash the new password before opening the transaction to keep the
     // transaction short (bcrypt is intentionally slow).
     const passwordHash = await bcrypt.hash(validated.password, 10);
     const now = new Date();
 
     return await db.transaction(async (tx) => {
+      // Use the same lock order as reset requests and administrator resets.
+      await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, candidate.userId)).for("update");
       // Atomically consume the token: only the first concurrent request whose
       // token is still live (unused + unexpired) claims the row. This closes
       // the check-then-act race that would otherwise let a token be reused.

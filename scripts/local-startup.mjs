@@ -120,7 +120,20 @@ export function serviceEnvironment(service, settings, inherited = process.env) {
   base.NODE_ENV = "development";
   base.NO_COLOR = "1";
   if (service === "api")
-    return { ...base, ...settings, PORT: "3000", HOST: "127.0.0.1" };
+    return {
+      ...base,
+      ...settings,
+      PORT: "3000",
+      HOST: "127.0.0.1",
+      PASSWORD_RESET_DELIVERY: "local-preview",
+      APP_PUBLIC_URL: WEBSITE,
+      PASSWORD_RESET_PREVIEW_DIR: path.resolve(
+        import.meta.dirname,
+        "..",
+        ".local",
+        "password-reset-mail",
+      ),
+    };
   if (service === "web")
     return {
       ...base,

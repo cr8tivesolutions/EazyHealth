@@ -25,7 +25,7 @@ async function makeUser(role: "patient" | "doctor" | "admin") {
   userIds.push(user!.id);
   return user!.id;
 }
-const bearer = (id: number, role = "patient") => `Bearer ${signToken(id, role)}`;
+const bearer = (id: number, role = "patient") => `Bearer ${signToken(id, role, "not-a-real-password-hash")}`;
 const validReminder = { medicationName: "FICTIONAL TEST SCHEDULE", dosage: "test only", frequency: "once_daily", reminderTime: "08:00", startDate: "2028-02-01", endDate: "2028-02-29" };
 
 beforeAll(async () => {
@@ -59,7 +59,7 @@ describe("Private signing key and session validation", () => {
     expect(requireSessionSecret(key)).toBe(key);
   });
   it("accepts a correctly signed session", () => {
-    expect(verifyToken(signToken(patient, "patient"))).toEqual({ userId: patient, role: "patient" });
+    expect(verifyToken(signToken(patient, "patient", "not-a-real-password-hash"))).toMatchObject({ userId: patient, role: "patient" });
   });
   it("rejects tokens signed using the previously published default", async () => {
     const old = jwt.sign({ userId: patient, role: "patient" }, "eazyhealth-secret-key");
@@ -67,7 +67,7 @@ describe("Private signing key and session validation", () => {
     await request(app).get("/api/auth/me").set("Authorization", `Bearer ${old}`).expect(401);
   });
   it("does not validate new tokens with the previous default", () => {
-    expect(() => jwt.verify(signToken(patient, "patient"), "eazyhealth-secret-key")).toThrow();
+    expect(() => jwt.verify(signToken(patient, "patient", "not-a-real-password-hash"), "eazyhealth-secret-key")).toThrow();
   });
   it.each([{ userId: "1", role: "patient" }, { userId: -1, role: "patient" }, { userId: 1.5, role: "patient" }, { userId: 1, role: null }])("rejects malformed claims %j", payload => {
     expect(verifyToken(jwt.sign(payload, process.env.SESSION_SECRET!))).toBeNull();

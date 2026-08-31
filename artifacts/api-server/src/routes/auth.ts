@@ -3,13 +3,27 @@ import bcrypt from "bcryptjs";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { signToken, requireAuth } from "../lib/auth.js";
-import { RegisterBody, LoginBody, ForgotPasswordBody, ResetPasswordBody } from "@workspace/api-zod";
+import {
+  RegisterBody,
+  LoginBody,
+  ForgotPasswordBody,
+  ResetPasswordBody,
+} from "@workspace/api-zod";
 import { OrchestratorService } from "../orchestrator/OrchestratorService.js";
+import {
+  RESET_PREVIEW_ACKNOWLEDGEMENT,
+  RESET_UNAVAILABLE,
+} from "../lib/password-reset-delivery.js";
+import { passwordResetLimit } from "../lib/password-reset-limits.js";
+import { setTimeout as delay } from "node:timers/promises";
+import { logger } from "../lib/logger.js";
 
 const router = Router();
 
-const NEUTRAL_RESET_MESSAGE =
-  "If an account exists for that email, we've sent a link to reset your password.";
+router.use(["/forgot-password", "/reset-password"], (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 
 router.post("/register", async (req, res) => {
   const parsed = RegisterBody.safeParse(req.body);
@@ -20,7 +34,11 @@ router.post("/register", async (req, res) => {
 
   const { name, email, password, phone } = parsed.data;
 
-  const existing = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  const existing = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
   if (existing.length > 0) {
     res.status(400).json({ error: "Email already registered" });
     return;
@@ -30,7 +48,13 @@ router.post("/register", async (req, res) => {
 
   const [user] = await db
     .insert(usersTable)
-    .values({ name, email, passwordHash, phone: phone ?? null, role: "patient" })
+    .values({
+      name,
+      email,
+      passwordHash,
+      phone: phone ?? null,
+      role: "patient",
+    })
     .returning();
 
   if (!user) {
@@ -38,7 +62,7 @@ router.post("/register", async (req, res) => {
     return;
   }
 
-  const token = signToken(user.id, user.role);
+  const token = signToken(user.id, user.role, user.passwordHash);
 
   res.status(201).json({
     user: {
@@ -62,7 +86,11 @@ router.post("/login", async (req, res) => {
 
   const { email, password } = parsed.data;
 
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
   if (!user) {
     res.status(401).json({ error: "Invalid email or password" });
     return;
@@ -74,7 +102,7 @@ router.post("/login", async (req, res) => {
     return;
   }
 
-  const token = signToken(user.id, user.role);
+  const token = signToken(user.id, user.role, user.passwordHash);
 
   res.json({
     user: {
@@ -89,51 +117,84 @@ router.post("/login", async (req, res) => {
   });
 });
 
-router.post("/forgot-password", async (req, res) => {
-  const parsed = ForgotPasswordBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid request body" });
-    return;
-  }
+router.post(
+  "/forgot-password",
+  passwordResetLimit("request"),
+  async (req, res) => {
+    const parsed = ForgotPasswordBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request body" });
+      return;
+    }
 
-  const result = await OrchestratorService.runPasswordResetRequestWorkflow({
-    email: parsed.data.email,
-  });
+    const started = performance.now();
+    let result;
+    try {
+      result = await OrchestratorService.runPasswordResetRequestWorkflow({
+        email: parsed.data.email,
+      });
+    } catch {
+      logger.error("Password recovery request could not be completed.");
+      result = { ok: false, status: 503, reason: RESET_UNAVAILABLE } as const;
+    }
+    // Avoid the immediate unknown-account return that exposes registration by timing.
+    await delay(Math.max(0, 300 - (performance.now() - started)));
 
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.reason });
-    return;
-  }
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.reason });
+      return;
+    }
 
-  res.json({ message: NEUTRAL_RESET_MESSAGE });
-});
+    res.json({ message: RESET_PREVIEW_ACKNOWLEDGEMENT });
+  },
+);
 
-router.post("/reset-password", async (req, res) => {
-  const parsed = ResetPasswordBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid request body" });
-    return;
-  }
+router.post(
+  "/reset-password",
+  passwordResetLimit("confirm"),
+  async (req, res) => {
+    const parsed = ResetPasswordBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request body" });
+      return;
+    }
 
-  const result = await OrchestratorService.runPasswordResetConfirmWorkflow({
-    token: parsed.data.token,
-    password: parsed.data.password,
-  });
+    let result;
+    try {
+      result = await OrchestratorService.runPasswordResetConfirmWorkflow({
+        token: parsed.data.token,
+        password: parsed.data.password,
+      });
+    } catch {
+      logger.error("Password recovery confirmation could not be completed.");
+      res
+        .status(503)
+        .json({
+          error:
+            "Password recovery could not be completed. Please try again in a moment.",
+        });
+      return;
+    }
 
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.reason });
-    return;
-  }
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.reason });
+      return;
+    }
 
-  res.json({ message: "Your password has been reset. You can now log in." });
-});
+    res.json({ message: "Your password has been reset. You can now log in." });
+  },
+);
 
 router.post("/logout", (_req, res) => {
   res.json({ message: "Logged out successfully" });
 });
 
 router.get("/me", requireAuth, async (req, res) => {
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.userId!)).limit(1);
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, req.userId!))
+    .limit(1);
   if (!user) {
     res.status(404).json({ error: "User not found" });
     return;

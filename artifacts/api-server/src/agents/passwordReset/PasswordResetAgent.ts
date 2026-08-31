@@ -37,7 +37,11 @@ export class PasswordResetAgent {
     if (input.mode === "request") {
       const email = input.email?.trim().toLowerCase();
       if (!email || !EMAIL_RE.test(email)) {
-        return { ok: false, reason: "Please enter a valid email address", status: 400 };
+        return {
+          ok: false,
+          reason: "Please enter a valid email address",
+          status: 400,
+        };
       }
 
       const token = randomBytes(32).toString("base64url");
@@ -48,15 +52,28 @@ export class PasswordResetAgent {
     }
 
     const token = input.token?.trim();
-    if (!token) {
-      return { ok: false, reason: "This reset link is invalid or has expired", status: 400 };
+    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      return {
+        ok: false,
+        reason: "This reset link is invalid or has expired",
+        status: 400,
+      };
     }
 
     const password = input.password ?? "";
     if (password.length < 6) {
-      return { ok: false, reason: "Password must be at least 6 characters", status: 400 };
+      return {
+        ok: false,
+        reason: "Password must be at least 6 characters",
+        status: 400,
+      };
     }
 
-    return { ok: true, mode: "confirm", tokenHash: hashResetToken(token), password };
+    return {
+      ok: true,
+      mode: "confirm",
+      tokenHash: hashResetToken(token),
+      password,
+    };
   }
 }

@@ -3,20 +3,49 @@ import type { Request, Response, NextFunction } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireSessionSecret } from "./session-secret.js";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const JWT_SECRET = requireSessionSecret(process.env["SESSION_SECRET"]);
 
-export function signToken(userId: number, role: string): string {
-  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: "7d", algorithm: "HS256" });
+export function credentialVersion(passwordHash: string): string {
+  return createHmac("sha256", JWT_SECRET)
+    .update("session-password-v1\0")
+    .update(passwordHash)
+    .digest("hex");
 }
 
-export function verifyToken(token: string): { userId: number; role: string } | null {
+export function signToken(
+  userId: number,
+  role: string,
+  passwordHash: string,
+): string {
+  return jwt.sign(
+    { userId, role, credentialVersion: credentialVersion(passwordHash) },
+    JWT_SECRET,
+    { expiresIn: "7d", algorithm: "HS256" },
+  );
+}
+
+export function verifyToken(
+  token: string,
+): { userId: number; role: string; credentialVersion: string } | null {
   try {
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
-    if (typeof decoded === "string" || !Number.isSafeInteger(decoded.userId) || decoded.userId <= 0 || typeof decoded.role !== "string") {
+    if (
+      typeof decoded === "string" ||
+      !Number.isSafeInteger(decoded.userId) ||
+      decoded.userId <= 0 ||
+      typeof decoded.role !== "string" ||
+      typeof decoded.credentialVersion !== "string" ||
+      !/^[a-f0-9]{64}$/.test(decoded.credentialVersion)
+    ) {
       return null;
     }
-    return { userId: decoded.userId, role: decoded.role };
+    return {
+      userId: decoded.userId,
+      role: decoded.role,
+      credentialVersion: decoded.credentialVersion,
+    };
   } catch {
     return null;
   }
@@ -31,7 +60,11 @@ declare global {
   }
 }
 
-export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function requireAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
   const authHeader = req.headers["authorization"];
   const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
 
@@ -46,9 +79,25 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return;
   }
 
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, decoded.userId)).limit(1);
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, decoded.userId))
+    .limit(1);
   if (!user) {
     res.status(401).json({ error: "User not found" });
+    return;
+  }
+
+  if (
+    !timingSafeEqual(
+      Buffer.from(decoded.credentialVersion, "hex"),
+      Buffer.from(credentialVersion(user.passwordHash), "hex"),
+    )
+  ) {
+    res
+      .status(401)
+      .json({ error: "Your password changed. Please sign in again." });
     return;
   }
 
@@ -71,7 +120,11 @@ export function requireRole(
   };
 }
 
-export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function requireAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
   await requireRole("admin")(req, res, next);
 }
 

@@ -121,6 +121,17 @@ test("only API receives validated private settings and a loopback listener", () 
   assert.equal(api.SESSION_SECRET, settings.SESSION_SECRET);
   assert.equal(api.HOST, "127.0.0.1");
   assert.equal(api.PORT, "3000");
+  assert.equal(api.PASSWORD_RESET_DELIVERY, "local-preview");
+  assert.equal(api.APP_PUBLIC_URL, "http://localhost:5173/");
+  assert.equal(
+    path.basename(api.PASSWORD_RESET_PREVIEW_DIR),
+    "password-reset-mail",
+  );
+  for (const service of ["web", "build"]) {
+    const env = serviceEnvironment(service, validateSettings(settings), {});
+    assert.equal(env.PASSWORD_RESET_PREVIEW_DIR, undefined);
+    assert.equal(env.PASSWORD_RESET_DELIVERY, undefined);
+  }
 });
 
 test("diagnostics redact URLs, encoded passwords, decoded passwords, and signing keys", () => {
